@@ -79,7 +79,8 @@ export interface WriteRequest {
   link: string;
   version: number; // versão que o usuário viu (0 = sem anotação)
   text?: string;
-  password: string;
+  /** Opcional: o serviço atual não exige senha. */
+  password?: string;
 }
 
 export async function writeNote(req: WriteRequest): Promise<WriteResult> {
@@ -89,7 +90,7 @@ export async function writeNote(req: WriteRequest): Promise<WriteResult> {
     r = await call(API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ acao: req.action, senha: req.password, post_link: req.link, anotacao: req.text, versao: req.version }),
+      body: JSON.stringify({ acao: req.action, senha: req.password ?? '', post_link: req.link, anotacao: req.text, versao: req.version }),
     });
   } catch {
     return { ok: false, error: 'rede', message: 'Sem resposta do serviço de anotações. Seu texto continua aqui; tente de novo.' };

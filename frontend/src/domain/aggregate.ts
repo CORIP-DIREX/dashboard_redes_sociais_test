@@ -8,12 +8,22 @@ export interface Selection {
   themeIds: string[];
   formats: FormatId[];
   paid: 'all' | 'organico' | 'pago';
+  /** Tipo e Subtipo de classificação (vazio = todos); o subtipo é correlacionado ao tipo escolhido */
+  types: string[];
+  subtypes: string[];
+  /** coluna "Projeto?" da planilha: todas, só "Sim" ou só "Não" */
+  project: 'all' | 'sim' | 'nao';
 }
 
-export const EMPTY_SELECTION: Selection = { platforms: [], profileIds: [], themeIds: [], formats: [], paid: 'all' };
+export const EMPTY_SELECTION: Selection = { platforms: [], profileIds: [], themeIds: [], formats: [], paid: 'all', types: [], subtypes: [], project: 'all' };
 
 export const activePlatforms = (s: Selection): PlatformId[] => (s.platforms.length ? s.platforms : PLATFORM_IDS);
-export const hasContentFilter = (s: Selection) => s.themeIds.length > 0 || s.formats.length > 0 || s.paid !== 'all';
+export const hasContentFilter = (s: Selection) => s.themeIds.length > 0 || s.formats.length > 0 || s.paid !== 'all' || s.types.length > 0 || s.subtypes.length > 0 || s.project !== 'all';
+
+/** rótulo usado quando a planilha não traz tipo/subtipo (o mesmo da aba Classificação) */
+const NO_CLASS = 'Não informado';
+/** coluna "Projeto?": "Sim" → publicação de projeto; qualquer outro valor (inclusive vazio) → não */
+export const isProject = (p: Post): boolean => (p.project ?? '').trim().toLowerCase() === 'sim';
 
 export type ErBase = 'views' | 'impressions';
 
@@ -44,6 +54,9 @@ export function postMatches(p: Post, s: Selection, plats: Set<PlatformId>): bool
   if (s.profileIds.length && !s.profileIds.includes(p.profileId)) return false;
   if (s.themeIds.length && !s.themeIds.includes(p.themeId)) return false;
   if (s.formats.length && !s.formats.includes(p.format)) return false;
+  if (s.types.length && !s.types.includes(p.classification || NO_CLASS)) return false;
+  if (s.subtypes.length && !s.subtypes.includes(p.subclassification || NO_CLASS)) return false;
+  if (s.project !== 'all' && isProject(p) !== (s.project === 'sim')) return false;
   if (s.paid === 'organico' && p.paid) return false;
   if (s.paid === 'pago' && !p.paid) return false;
   return true;
@@ -54,7 +67,7 @@ const cache = new WeakMap<Dataset, Map<string, DailyTable>>();
 export function buildTable(ds: Dataset, sel: Selection): DailyTable {
   let m = cache.get(ds);
   if (!m) { m = new Map(); cache.set(ds, m); }
-  const key = JSON.stringify([sel.platforms, sel.profileIds, sel.themeIds, sel.formats, sel.paid]);
+  const key = JSON.stringify([sel.platforms, sel.profileIds, sel.themeIds, sel.formats, sel.paid, sel.types, sel.subtypes, sel.project]);
   const hit = m.get(key);
   if (hit) return hit;
 

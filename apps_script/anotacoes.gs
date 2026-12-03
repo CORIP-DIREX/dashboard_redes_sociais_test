@@ -13,7 +13,7 @@
  * Exclusão só marca `excluido` (a linha e o texto ficam na planilha, recuperáveis).
  *
  * Configuração (uma vez):
- *   1. Configurações do projeto > Propriedades do script: SENHA_EQUIPE = <senha da equipe>.
+ *   1. (Opcional) Propriedades do script: SENHA_EQUIPE. Sem essa propriedade, qualquer visitante grava anotações; o site não pede senha.
  *   2. Executar `configurar` no editor (ajusta cabeçalho e formatos da aba `anotacoes`).
  *   3. Implantar > Nova implantação > App da Web; Executar como: eu; Quem pode acessar: qualquer pessoa.
  *
@@ -208,7 +208,8 @@ function lerTexto_(valor) {
 
 function senhaConfere_(senha) {
   const esperada = PropertiesService.getScriptProperties().getProperty('SENHA_EQUIPE');
-  if (!esperada) throw erro_('nao_configurado', 'A senha da equipe não foi definida no script.');
+  // Sem a propriedade SENHA_EQUIPE, a gravação é aberta (o site não pede mais senha).
+  if (!esperada) return true;
   return typeof senha === 'string' && senha === esperada;
 }
 

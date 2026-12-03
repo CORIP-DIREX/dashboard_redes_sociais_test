@@ -97,6 +97,32 @@ function serialize(svg: SVGSVGElement): { xml: string; w: number; h: number } {
   clone.insertBefore(bg, clone.firstChild);
   return { xml: new XMLSerializer().serializeToString(clone), w, h };
 }
+/** Faixa inferior com a assinatura "Desenvolvido por Corip-Direx" (igual ao menu flutuante). Fica abaixo do gráfico, sem cobrir dados. */
+const ALTURA_ASSINATURA = 34;
+function assinatura(ctx: CanvasRenderingContext2D, w: number, y: number) {
+  const fonte = (px: number, peso: number) => `${peso} ${px}px Manrope, "DM Sans", "Segoe UI", Arial, sans-serif`;
+  const base = y + ALTURA_ASSINATURA / 2;
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.font = fonte(15.5, 700);
+  const nome = 'Corip-Direx';
+  const wNome = ctx.measureText(nome).width;
+  ctx.font = fonte(9, 600);
+  const rotulo = 'DESENVOLVIDO POR';
+  (ctx as unknown as { letterSpacing: string }).letterSpacing = '1.4px';
+  const wRotulo = ctx.measureText(rotulo).width;
+  const wTexto = Math.max(wNome, wRotulo);
+  const xTexto = w - 12 - wTexto;
+  ctx.fillStyle = '#36c7a6';
+  ctx.fillRect(xTexto - 10, y + 5, 2, ALTURA_ASSINATURA - 10);
+  ctx.fillStyle = '#5f7f84';
+  ctx.fillText(rotulo, xTexto, base - 7);
+  (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px';
+  ctx.font = fonte(15.5, 700);
+  ctx.fillStyle = '#07333a';
+  ctx.fillText(nome, xTexto, base + 6);
+  ctx.restore();
+}
 export function downloadSvgPng(svg: SVGSVGElement, filename: string) {
   const { xml, w, h } = serialize(svg);
   const img = new Image();
@@ -104,10 +130,13 @@ export function downloadSvgPng(svg: SVGSVGElement, filename: string) {
   img.onload = () => {
     const scale = 2;
     const c = document.createElement('canvas');
-    c.width = w * scale; c.height = h * scale;
+    c.width = w * scale; c.height = (h + ALTURA_ASSINATURA) * scale;
     const ctx = c.getContext('2d')!;
     ctx.scale(scale, scale);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h + ALTURA_ASSINATURA);
     ctx.drawImage(img, 0, 0);
+    assinatura(ctx, w, h);
     URL.revokeObjectURL(url);
     c.toBlob((b) => b && downloadBlob(b, `${filename}.png`));
   };

@@ -32,6 +32,7 @@ interface Ctx {
   notes: ReturnType<typeof useNotes>['notes'];
   notesStatus: ReturnType<typeof useNotes>['notesStatus'];
   writeNote: ReturnType<typeof useNotes>['writeNote'];
+  myNotes: ReturnType<typeof useNotes>['mine'];
   taxonomy: TaxonomyState;
   renameTheme: (id: string, name: string) => void;
   addTheme: (name: string) => void;
@@ -62,7 +63,7 @@ export const presetRange = (days: number): Range => ({ start: Math.max(0, LAST_D
 
 export function StoreProvider({ base, children }: { base: Dataset; children: ReactNode }) {
   const [state, setState] = useState<AppState>({ sel: EMPTY_SELECTION, range: presetRange(90), preset: '90', benchDays: base.meta.benchDays, tab: 'visao' });
-  const { notes, notesStatus, writeNote } = useNotes(base.notes);
+  const { notes, notesStatus, writeNote, mine } = useNotes(base.notes);
   // reclassificações locais de tema, por link da publicação
   const [taxonomy, setTaxonomy] = useState<TaxonomyState>(() => load<TaxonomyState>(TAX_KEY, { renames: {}, extra: [], postTheme: {} }));
   const [openPost, setOpenPost] = useState<Post | null>(null);
@@ -74,10 +75,8 @@ export function StoreProvider({ base, children }: { base: Dataset; children: Rea
   const ds = useMemo<Dataset>(() => {
     const themes = [...base.themes.map((t) => ({ ...t, name: taxonomy.renames[t.id] ?? t.name })), ...taxonomy.extra.map((t) => ({ ...t, name: taxonomy.renames[t.id] ?? t.name }))];
     const ids = new Set(themes.map((t) => t.id));
-    const posts = Object.keys(taxonomy.postTheme).length
-      ? base.posts.map((p) => { const o = taxonomy.postTheme[p.id]; return o && ids.has(o) ? { ...p, themeId: o } : p; })
-      : base.posts;
-    return { ...base, themes, posts };
+    void ids; // o tema de cada publicação vem só da planilha (sem edição no site)
+    return { ...base, themes, posts: base.posts };
   }, [base, taxonomy]);
 
   const setSel = useCallback((p: Partial<Selection>) => setState((s) => {
@@ -91,7 +90,7 @@ export function StoreProvider({ base, children }: { base: Dataset; children: Rea
     setBench: (benchDays) => setState((s) => ({ ...s, benchDays })),
     setTab: (tab) => { setState((s) => ({ ...s, tab })); window.scrollTo({ top: 0 }); },
     resetFilters: () => setState((s) => ({ ...s, sel: EMPTY_SELECTION })),
-    notes, notesStatus, writeNote,
+    notes, notesStatus, writeNote, myNotes: mine,
     taxonomy,
     renameTheme: (id, name) => setTaxonomy((t) => ({ ...t, renames: { ...t.renames, [id]: name } })),
     addTheme: (name) => setTaxonomy((t) => ({ ...t, extra: [...t.extra, { id: `tx${t.extra.length + 1}-${Date.now() % 100000}`, name }] })),

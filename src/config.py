@@ -31,9 +31,7 @@ PASTA_PUBLICACOES = PASTA_DADOS / "publicacoes"
 VERSAO_ESQUEMA = 1
 
 # --- Regras --- #
-# Corte estrutural (decisão da equipe): o dashboard só usa dados a partir desta data.
-# Vale para todas as saídas (resumo diário, benchmark, conteúdos e partições de publicações).
-DATA_INICIO_DADOS = "2025-06-01"
+JANELA_MESES_POSTS = 12
 JANELA_BENCHMARK_DIAS = 90
 PERIODO_AVALIADO_DIAS = 30  # período avaliado por padrão: últimos N dias de dados
 DATA_MINIMA_PLAUSIVEL = "2015-01-01"

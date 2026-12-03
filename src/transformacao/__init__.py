@@ -1,5 +1,4 @@
 """Transformação: limpeza -> publicações -> validação -> métricas -> agregações -> benchmark."""
-import pandas as pd
 from prefect import task
 
 from src import config
@@ -38,9 +37,6 @@ def transformar_dados(bruto, qualitativo: dict | None = None) -> dict:
     if rel_pub["temas_invalidos"]:
         print(f"Aviso: temas fora da taxonomia tratados como 'Sem tema': {rel_pub['temas_invalidos']}")
     df, avisos = _validar(df)
-    antes = len(df)
-    df = df[df["data"] >= pd.Timestamp(config.DATA_INICIO_DADOS)].copy()
-    print(f"Corte de dados: {antes - len(df)} linha(s) anteriores a {config.DATA_INICIO_DADOS} descartadas; {len(df)} mantidas.")
     df = adicionar_metricas(df)
     df, avisos_taxa = _validar_taxas(df)
     avisos += avisos_taxa

@@ -69,9 +69,7 @@ export function Select<T extends string | number>({ value, options, onChange, la
 
 export function MultiSelect({ label, options, value, onChange, allLabel = 'Todos' }: { label: string; options: { id: string; label: string; group?: string }[]; value: string[]; onChange: (v: string[]) => void; allLabel?: string }) {
   const [open, setOpen] = useState(false);
-  const [busca, setBusca] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!open) setBusca(''); }, [open]);
   useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -81,9 +79,6 @@ export function MultiSelect({ label, options, value, onChange, allLabel = 'Todos
   }, [open]);
   const text = value.length === 0 ? allLabel : value.length === 1 ? options.find((o) => o.id === value[0])?.label ?? '1 selecionado' : `${value.length} selecionados`;
   let lastGroup: string | undefined;
-  const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const q = norm(busca.trim());
-  const visiveis = q ? options.filter((o) => norm(o.label).includes(q) || (o.group ? norm(o.group).includes(q) : false)) : options;
   return (
     <div className="pop" ref={ref}>
       <button className="inp pop-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
@@ -91,10 +86,8 @@ export function MultiSelect({ label, options, value, onChange, allLabel = 'Todos
       </button>
       {open && (
         <div className="pop-panel" role="listbox" aria-label={label}>
-          {options.length > 6 && <input className="inp pop-search" type="search" placeholder={`Pesquisar ${label.toLowerCase()}…`} aria-label={`Pesquisar em ${label}`} value={busca} autoFocus onChange={(e) => setBusca(e.target.value)} />}
           <label><input type="checkbox" checked={value.length === 0} onChange={() => onChange([])} /> <b>{allLabel}</b></label>
-          {q && !visiveis.length && <div className="grp">Nenhum resultado</div>}
-          {visiveis.map((o) => {
+          {options.map((o) => {
             const head = o.group && o.group !== lastGroup ? <div className="grp" key={`g-${o.group}`}>{o.group}</div> : null;
             lastGroup = o.group;
             return (

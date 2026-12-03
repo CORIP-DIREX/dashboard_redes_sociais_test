@@ -61,7 +61,7 @@ Com 80 mil linhas, **nunca** publicar linhas brutas num só arquivo. O front car
 | `anotacoes.json` | cópia de reserva das anotações por publicação | < 50 KB |
 | `dicionario_metricas.json` | definição, fonte, unidade, denominador, agregação | < 50 KB |
 
-Corte estrutural (decisão da equipe, dez/2026): **só entram dados a partir de 01/06/2025** (`DATA_INICIO_DADOS` em `src/config.py`, aplicado em `transformar_dados` antes das agregações); todas as saídas e partições começam nessa data. Constantes em `src/config.py`/`carga.py`, não no front-end. Se um arquivo passar do alvo, particione ou reduza colunas.
+Janela histórica padrão: 12 meses de posts (`JANELA_MESES_POSTS`); `resumo_diario` pode cobrir todo o histórico. Constantes em `src/config.py`/`carga.py`, não no front-end. Se um arquivo passar do alvo, particione ou reduza colunas.
 
 ## Cache e leitura incremental
 

@@ -64,7 +64,9 @@ def _gravar_particoes(base: pd.DataFrame) -> list[dict]:
     posts["descricao"] = posts["descricao"].str.slice(0, config.DESCRICAO_MAX_CARACTERES)
     for coluna in ("tipo_classificacao", "subtipo_classificacao"):  # "proposição" = "Proposição"
         posts[coluna] = posts[coluna].map(lambda v: v[:1].upper() + v[1:] if isinstance(v, str) else v)
-    posts = posts[posts["data"] >= pd.Timestamp(config.DATA_INICIO_DADOS)]
+    fim = posts["data"].max()
+    corte = (fim.to_period("M") - (config.JANELA_MESES_POSTS - 1)).to_timestamp()
+    posts = posts[posts["data"] >= corte]
     config.PASTA_PUBLICACOES.mkdir(parents=True, exist_ok=True)
 
     meses_novos = set()
@@ -128,7 +130,7 @@ def salvar_dados_json(tabelas: dict) -> dict:
         "gerado_em": datetime.now().isoformat(timespec="seconds"),
         "redes": [r for r in ORDEM_REDES if r in redes_pres] + sorted(redes_pres - set(ORDEM_REDES)),
         "periodo": {"inicio": base["data"].min(), "fim": base["data"].max()},
-        "data_inicio_dados": config.DATA_INICIO_DADOS,
+        "janela_meses_posts": config.JANELA_MESES_POSTS,
         "totais": {"linhas": int(len(base)), "publicacoes": int(len(posts))},
         "formato_tabelas": "colunar: {colunas: [...], linhas: [[...]]}",
         "arquivos": {n: n for n in tamanhos},

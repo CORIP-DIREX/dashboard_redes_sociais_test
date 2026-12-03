@@ -175,46 +175,22 @@ function BucketDetail({ start, end, onOpenPost }: { start: number; end: number; 
   const peakAn = peakNotesIn(notes, start, end).map((n) => `Pico · ${short(n.text)}`);
   const noteOf = (p: { url: string }) => notes.get(noteKey(p.url));
   const an = filterPosts(ds, sel, start, end).flatMap((p) => { const n = notes.get(noteKey(p.url)); return n ? [`${fmtDM(p.day)} · ${short(n.text)}`] : []; });
-  const exportBucket = (): Table => {
-    const all = filterPosts(ds, sel, start, end).sort((x, y) => (postEngagement(y) ?? -1) - (postEngagement(x) ?? -1));
-    const pk = peakNotesIn(notes, start, end).map((n) => n.text).join(' | ');
-    return { name: `pico-${fmtDM(start)}-${fmtDM(end)}`.replace(/\//g, '-'), headers: ['Data', 'Rede', 'Formato', 'Publicação', 'Tipo', 'Subtipo', 'Engajamento', 'Visualizações', 'Link', 'Comentário / anotação do post', 'Anotação do pico'],
-      rows: all.map((p) => [fmtDMY(p.day), PLATFORM_BY_ID[p.platform].name, FORMAT_BY_ID[p.format].name, p.title, p.classification, p.subclassification, postEngagement(p), p.metrics.views, p.url, notes.get(noteKey(p.url))?.text ?? null, pk || null]) };
-  };
   return (
     <>
-      <div className="flex between" style={{ marginBottom: 10 }}>
-        <span className="small muted">Exportar o ponto selecionado, com os comentários (anotações) dos posts</span>
-        <span className="flex"><ExportButtons table={exportBucket} /></span>
-      </div>
       <div className="grid g4" style={{ marginBottom: 12 }}>
         {items.slice(0, 4).map(({ m, v }) => <div key={m.id} className="kpi" style={{ padding: '10px 12px' }}><div className="k-label">{m.label}</div><div className="k-value" style={{ fontSize: 24 }}>{v === null ? ND : fmtFor(m.fmt)(v)}</div></div>)}
       </div>
       {peakAn.length + an.length > 0 && <Note><b>Anotações no período:</b> {[...peakAn, ...an].join(' | ')}</Note>}
       <h4 style={{ margin: '14px 0 8px' }}>Publicações relevantes (por engajamento)</h4>
       <div className="grid" style={{ gap: 8 }}>
-        {posts.map((p) => {
-          const note = noteOf(p);
-          const eng = postEngagement(p);
-          return (
-            <article key={p.id} className={`post-item pcard${note ? ' annotated' : ''}`}>
-              <header className="pc-head">
-                <span className="flex"><PlatformBadge id={p.platform} />{note && <span className="annot">Anotação</span>}</span>
-                <span className="small muted">{fmtDMY(p.day)} · {FORMAT_BY_ID[p.format].name}</span>
-              </header>
-              <h5 className="pc-title"><button type="button" className="pc-title-btn" title="Abrir detalhamento" onClick={() => onOpenPost(p.id)}>{p.title}</button></h5>
-              <div className="pc-row"><div className="pc-metrics" role="group" aria-label="Métricas da publicação">
-                <span className="pc-m"><small>Engajamento</small><b>{eng === null ? ND : fmtInt(eng)}</b></span>
-                <span className="pc-m"><small>Visualizações</small><b>{p.metrics.views === null ? ND : fmtCompact(p.metrics.views)}</b></span>
-              </div>
-              <div className="pc-actions">
-                <button type="button" className="btn sm" onClick={() => onOpenPost(p.id)}>Abrir detalhamento</button>
-                <a className="btn sm primary" href={p.url} target="_blank" rel="noopener noreferrer">Abrir publicação ↗</a>
-              </div></div>
-              {note && <p className="pc-note"><b>Anotação</b>{short(note.text)}</p>}
-            </article>
-          );
-        })}
+        {posts.map((p) => (
+          <div key={p.id} className={`post-item${noteOf(p) ? ' annotated' : ''}`}>
+            <span className="flex between"><span className="flex"><PlatformBadge id={p.platform} />{noteOf(p) && <span className="annot">Anotação</span>}</span><span className="small muted">{fmtDMY(p.day)} · {FORMAT_BY_ID[p.format].name}</span></span>
+            <button className="t link" style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }} onClick={() => onOpenPost(p.id)}>{p.title}</button>
+            <span className="small">Engajamento: <b>{postEngagement(p) === null ? ND : fmtInt(postEngagement(p) as number)}</b> · visualizações: <b>{p.metrics.views === null ? ND : fmtCompact(p.metrics.views)}</b> · <a className="link" href={p.url} target="_blank" rel="noopener noreferrer">abrir link</a></span>
+            {noteOf(p) && <span className="small" style={{ color: '#4a2c93' }}><b>Anotação:</b> {short(noteOf(p)!.text)}</span>}
+          </div>
+        ))}
         {!posts.length && <Empty>Sem publicações neste período para os filtros ativos.</Empty>}
       </div>
     </>
@@ -229,7 +205,6 @@ function NetworkKpis() {
   const net = plats.includes(selNet) ? selNet : plats[0];
   const refB = useRef<HTMLDivElement>(null);
   const [allNets, setAllNets] = useState(false);
-  const [openNets, setOpenNets] = useState<PlatformId[]>([]);
   const { benchDays } = state;
   const prev = prevRange(range);
   const cards = plats.map((p) => {
@@ -252,42 +227,31 @@ function NetworkKpis() {
   }, [ds, sel, range, net, kpi, benchDays]);
   return (
     <Section title="KPI principal por rede e benchmark interno" sub="Janela móvel com mediana e quartis, excluindo o período avaliado">
-      <div className="net-kpi-grid">
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))' }}>
         {(allNets ? cards : cards.slice(0, 4)).map((c) => {
           const b = c.main.bench, def = c.main.def, info = PLATFORM_BY_ID[c.p];
-          const open = openNets.includes(c.p);
           return (
-            <div key={c.p} className={`plat-card${net === c.p ? ' sel' : ''}${open ? ' open' : ''}`} style={{ borderTopColor: info.color }}>
-              <button type="button" className="pc-select" onClick={() => setSelNet(c.p)} aria-pressed={net === c.p} title="Ver a faixa de referência desta rede">
-                <h4><PlatformBadge id={c.p} />{!info.kpiValidated && <span className="pill validar">Substituto</span>}</h4>
-                <span className="small muted">KPI principal: {KPI_BY_ID[principalId(c.p)].label}</span>
-                <span className="big">{fmtKpi(c.main.value, def.fmt)}</span>
-                <span className={`k-delta ${c.main.delta === null ? 'flat' : c.main.delta > 0 ? 'up' : 'down'}`}>{c.main.delta === null ? 'variação não calculável' : `${def.delta === 'pp' ? fmtDeltaPP(c.main.delta) : fmtDeltaPct(c.main.delta)} vs. anterior`}</span>
-              </button>
-              <button type="button" className="pc-toggle" aria-expanded={open} onClick={() => setOpenNets((o) => (o.includes(c.p) ? o.filter((x) => x !== c.p) : [...o, c.p]))}>
-                {open ? 'Ocultar detalhes' : 'Ver detalhes'} <span aria-hidden>{open ? '▴' : '▾'}</span>
-              </button>
-              {open && (
-                <div className="pc-detail">
-                  {b && c.main.value !== null ? <span className="small"><span className={`pill ${b.status}`}>{b.status === 'acima' ? '▲ acima do padrão' : b.status === 'abaixo' ? '▼ abaixo do padrão' : '● dentro do padrão'}</span> <span className="muted">mediana {fmtKpi(b.median, def.fmt)}</span></span> : <span className="small nd">Benchmark: histórico insuficiente</span>}
-                  <ul>
-                    <li><span>Seguidores</span><b>{c.followers === null ? ND : fmtCompact(c.followers)}</b></li>
-                    <li><span>Saldo líquido</span><b>{c.net === null ? ND : fmtCompact(c.net)}</b></li>
-                    <li><span>Publicações</span><b>{c.posts === null ? ND : fmtInt(c.posts)}</b></li>
-                    <li><span>Visualizações</span><b>{c.views === null ? ND : fmtCompact(c.views)}</b></li>
-                    <li><span>Taxa de engaj. {c.t.erBase ? `(${c.t.erBase === 'views' ? 'visual.' : 'impr.'})` : ''}</span><b>{c.er === null ? ND : fmtPct(c.er, 2)}</b></li>
-                  </ul>
-                  <span className="small muted">Apoio: {info.support}</span>
-                </div>
-              )}
-            </div>
+            <button key={c.p} className={`plat-card${net === c.p ? ' sel' : ''}`} style={{ borderTopColor: info.color }} onClick={() => setSelNet(c.p)} aria-pressed={net === c.p}>
+              <h4><PlatformBadge id={c.p} />{!info.kpiValidated && <span className="pill validar">Substituto</span>}</h4>
+              <span className="small muted">KPI principal: {KPI_BY_ID[principalId(c.p)].label}</span>
+              <span className="big">{fmtKpi(c.main.value, def.fmt)}</span>
+              <span className={`k-delta ${c.main.delta === null ? 'flat' : c.main.delta > 0 ? 'up' : 'down'}`}>{c.main.delta === null ? 'variação não calculável' : `${def.delta === 'pp' ? fmtDeltaPP(c.main.delta) : fmtDeltaPct(c.main.delta)} vs. anterior`}</span>
+              {b && c.main.value !== null ? <span className="small"><span className={`pill ${b.status}`}>{b.status === 'acima' ? '▲ acima do padrão' : b.status === 'abaixo' ? '▼ abaixo do padrão' : '● dentro do padrão'}</span> <span className="muted">mediana {fmtKpi(b.median, def.fmt)}</span></span> : <span className="small nd">Benchmark: histórico insuficiente</span>}
+              <ul>
+                <li><span>Seguidores</span><b>{c.followers === null ? ND : fmtCompact(c.followers)}</b></li>
+                <li><span>Saldo líquido</span><b>{c.net === null ? ND : fmtCompact(c.net)}</b></li>
+                <li><span>Publicações</span><b>{c.posts === null ? ND : fmtInt(c.posts)}</b></li>
+                <li><span>Visualizações</span><b>{c.views === null ? ND : fmtCompact(c.views)}</b></li>
+                <li><span>Taxa de engaj. {c.t.erBase ? `(${c.t.erBase === 'views' ? 'visual.' : 'impr.'})` : ''}</span><b>{c.er === null ? ND : fmtPct(c.er, 2)}</b></li>
+              </ul>
+              <span className="small muted">Apoio: {info.support}</span>
+            </button>
           );
         })}
       </div>
       {cards.length > 4 && (
         <div className="more-nets">
           <button type="button" className="btn" aria-expanded={allNets} onClick={() => setAllNets(!allNets)}>{allNets ? 'Ver menos redes ▴' : `Ver mais redes (${cards.length - 4}) ▾`}</button>
-          <button type="button" className="btn" onClick={() => setOpenNets(openNets.length ? [] : (allNets ? cards : cards.slice(0, 4)).map((c) => c.p))}>{openNets.length ? 'Recolher todos os detalhes' : 'Expandir todos os detalhes'}</button>
         </div>
       )}
       {net && wk && kpi && (

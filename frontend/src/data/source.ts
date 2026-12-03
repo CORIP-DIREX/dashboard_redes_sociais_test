@@ -21,7 +21,7 @@ interface Manifest {
   gerado_em: string;
   redes: string[];
   periodo: { inicio: string; fim: string };
-  data_inicio_dados?: string;
+  janela_meses_posts: number;
   totais: { linhas: number; publicacoes: number };
   arquivos: Record<string, string>;
   particoes: { mes: string; arquivo: string; n: number; bytes: number }[];

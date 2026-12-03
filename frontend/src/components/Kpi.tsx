@@ -1,4 +1,3 @@
-import { Info } from './ui/Info';
 import type { KpiResult } from '../domain/kpis';
 import { fmtCompact, fmtDeltaPP, fmtDeltaPct, fmtInt, fmtPct, ND } from '../domain/format';
 import { PLATFORM_BY_ID } from '../data/catalog';
@@ -57,37 +56,18 @@ export function KpiLite({ r }: { r: KpiResult }) {
 const deltaTxt = (r: KpiResult) => (r.delta === null ? 'variação não calculável' : r.def.delta === 'pp' ? `${fmtDeltaPP(r.delta)} vs. anterior` : `${fmtDeltaPct(r.delta)} vs. anterior`);
 const deltaCls = (r: KpiResult) => (r.delta === null || Math.abs(r.delta) < 0.05 ? 'flat' : (r.def.id === 'lost' ? r.delta < 0 : r.delta > 0) ? 'up' : 'down');
 
-/** Como cada indicador cruzado é calculado (aparece só no ícone “i”, para não poluir o cartão). */
-const FORMULA: Record<string, string> = {
-  engPerPost: 'Engajamento total ÷ número de publicações com engajamento completo.',
-  er: 'Engajamento ÷ visualizações (ou impressões, conforme a base de cada rede) × 100. Só é consolidada entre redes com a mesma base.',
-  viewsPerPost: 'Visualizações ÷ número de publicações com visualizações informadas.',
-  imprPerPost: 'Impressões ÷ número de publicações com impressões informadas.',
-  viewsPerFollower: '(Visualizações ÷ publicações) ÷ seguidores no fim do período × 100.',
-  net: 'Novos seguidores − perdas de seguidores.',
-  growth: 'Saldo líquido ÷ seguidores no início do período × 100.',
-  engagement: 'Curtidas/reações + comentários/respostas + compartilhamentos/republicações. Salvamentos ficam de fora.',
-};
-const withInfo = (r: KpiResult) => FORMULA[r.def.id] ? <Info label={`Como ${r.def.label} é calculado`}>{FORMULA[r.def.id]}</Info> : null;
-
-const miniDelta = (r: KpiResult) => (r.value === null || r.delta === null ? null : <small className={`k-delta ${deltaCls(r)}`}>{r.def.delta === 'pp' ? fmtDeltaPP(r.delta) : fmtDeltaPct(r.delta)}</small>);
-
-/** Cartão de seção: KPI principal em destaque, com a variação, e os indicadores de apoio à frente, sempre visíveis. */
-export function SectionCard({ main, others, title, principal }: { main: KpiResult; others: KpiResult[]; title: string; principal?: boolean }) {
+/** Cartão de seção: KPI principal, variação e indicadores de apoio (o benchmark fica por rede). */
+export function SectionCard({ main, others, title, support, principal }: { main: KpiResult; others: KpiResult[]; title: string; support: string; principal?: boolean }) {
   return (
-    <section className={`sec-card${principal ? ' hero' : ''}`} aria-label={title}>
-      <div className="sc-main">
-        <h4><span className="badge"><i className="dot" />{title}</span>{principal && <span className="pill req">KPI principal</span>}</h4>
-        <span className="small muted">{main.def.label}{withInfo(main)}</span>
-        <span className="big">{fmtKpi(main.value, main.def.fmt)}</span>
-        {main.value !== null && <span className={`k-delta ${deltaCls(main)}`}>{deltaTxt(main)}</span>}
-      </div>
-      <div className="sc-aux">
-        <span className="sc-aux-h">Indicadores de apoio</span>
-        <ul>
-          {others.map((r) => <li key={r.def.id} title={r.def.hint}><span>{r.def.label}{withInfo(r)}</span><span className="sc-v"><b>{fmtKpi(r.value, r.def.fmt)}</b>{miniDelta(r)}</span></li>)}
-        </ul>
-      </div>
-    </section>
+    <div className="plat-card" style={{ borderTopColor: 'var(--mint)' }}>
+      <h4><span className="badge" style={{ fontSize: 16 }}><i className="dot" style={{ background: 'var(--mint)' }} />{title}</span>{principal && <span className="pill req">KPI principal</span>}</h4>
+      <span className="small muted">{principal ? 'KPI principal: ' : ''}{main.def.label}</span>
+      <span className="big">{fmtKpi(main.value, main.def.fmt)}</span>
+      {main.value !== null && <span className={`k-delta ${deltaCls(main)}`}>{deltaTxt(main)}</span>}
+      <ul>
+        {others.map((r) => <li key={r.def.id} title={r.def.hint}><span>{r.def.label}</span><b>{fmtKpi(r.value, r.def.fmt)}</b></li>)}
+      </ul>
+      <span className="small muted">Apoio: {support}</span>
+    </div>
   );
 }

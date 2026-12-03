@@ -119,24 +119,14 @@ export function LineChart({ labels, series, compare, fmt, height = 250, peaks = 
           const pts = ps[0].values.map((v, i) => (v === null ? null : [x(i), y(v)] as const)).filter((p): p is readonly [number, number] => p !== null);
           return pts.length ? <path d={`M${pts[0][0]},${y(Math.max(sc.min, 0))} ${pts.map((p) => `L${p[0]},${p[1]}`).join(' ')} L${pts[pts.length - 1][0]},${y(Math.max(sc.min, 0))} Z`} fill={ps[0].color} fillOpacity={0.1} /> : null;
         })()}
-        {selected !== null && selected !== undefined && (() => {
-          const step = n > 1 ? x(1) - x(0) : 40;
-          return <rect x={x(selected) - step / 2} y={TOP} width={step} height={height - B - TOP} fill="#36c7a6" fillOpacity={0.16} />;
-        })()}
         {ps.map((s) => <path key={s.id} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={s.width ?? 2.2} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />)}
-        {n <= 40 && ps.map((s) => s.values.map((v, i) => (v === null ? null : <circle key={`${s.id}-${i}`} cx={x(i)} cy={y(v)} r={(s.width ?? 2.2) < 2 ? 2 : 3} fill={s.color} stroke="#fff" strokeWidth={1} />)))}
+        {n <= 40 && ps.map((s) => s.values.map((v, i) => (v === null ? null : <circle key={`${s.id}-${i}`} cx={x(i)} cy={y(v)} r={3} fill={s.color} stroke="#fff" strokeWidth={1.2} />)))}
         {peaks.map((i) => {
           const v = ps[0]?.values[i];
           return v === null || v === undefined ? null : <g key={`pk-${i}`}><circle cx={x(i)} cy={y(v)} r={7} fill="#f5a623" stroke="#07333a" strokeWidth={2} /><T x={x(i)} y={y(v) - 12} anchor="middle" size={11} weight={800} fill="#000">{labels[i]}</T></g>;
         })}
         {hi2 !== null && <line x1={x(hi2)} x2={x(hi2)} y1={TOP} y2={height - B} stroke="#07333a" strokeWidth={1.2} />}
-        {selected !== null && selected !== undefined && <line x1={x(selected)} x2={x(selected)} y1={TOP} y2={height - B} stroke="#07333a" strokeWidth={1.6} strokeDasharray="4 3" />}
-        {selected !== null && selected !== undefined && ps.map((s) => (s.values[selected] == null ? null : <g key={`sel-${s.id}`}><circle cx={x(selected)} cy={y(s.values[selected] as number)} r={15} fill="#36c7a6" fillOpacity={0.28} /><circle cx={x(selected)} cy={y(s.values[selected] as number)} r={9} fill="#36c7a6" stroke="#07333a" strokeWidth={3} /></g>))}
-        {selected !== null && selected !== undefined && ps[0]?.values[selected] != null && (() => {
-          const txt = `${labels[selected]} · ${(ps[0].fmt ?? fmt)(ps[0].values[selected] as number)}`;
-          const w = txt.length * 7 + 18, cx = Math.min(Math.max(x(selected), w / 2 + 4), W - w / 2 - 4), cy = Math.max(y(ps[0].values[selected] as number) - 40, TOP + 2);
-          return <g><rect x={cx - w / 2} y={cy - 14} width={w} height={24} rx={12} fill="#07333a" /><T x={cx} y={cy + 3} anchor="middle" size={12} weight={800} fill="#fff">{txt}</T></g>;
-        })()}
+        {selected !== null && selected !== undefined && ps.map((s) => (s.values[selected] == null ? null : <circle key={`sel-${s.id}`} cx={x(selected)} cy={y(s.values[selected] as number)} r={6} fill="#36c7a6" stroke="#07333a" strokeWidth={2.5} />))}
       </svg>
       {hover !== null && (
         <div className="tip" style={{ left: Math.min(Math.max(tipLeft + 12, 8), W - 200), top: 6 }}>

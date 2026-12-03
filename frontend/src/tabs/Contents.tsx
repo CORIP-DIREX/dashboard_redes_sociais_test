@@ -38,27 +38,23 @@ export function Contents() {
   const [search, setSearch] = useState('');
   const [classPick, setClassPick] = useState<ClassPick & { others: string[] }>({ type: null, sub: null, others: [] });
   const [themeSel, setThemeSel] = useState('');
-  const [dim, setDim] = useState<'tipo' | 'subtipo'>('tipo');
 
   const all = useMemo(() => filterPosts(ds, sel, range.start, range.end).filter((p) => active.includes(p.platform)), [ds, sel, range, active.join()]);
   const posts = useMemo(() => (net === 'all' ? all : all.filter((p) => p.platform === net)), [all, net]);
-  // eixo da matriz: Tipo ou Subtipo (campos da base), no lugar do tema
-  const rowOf = (p: Post) => (dim === 'tipo' ? p.classification || 'Não informado' : `${p.classification || 'Não informado'} › ${p.subclassification || 'Não informado'}`);
-  const dimLabel = dim === 'tipo' ? 'Tipo' : 'Subtipo';
-  const rowKeys = useMemo(() => { const m = new Map<string, number>(); posts.forEach((p) => m.set(rowOf(p), (m.get(rowOf(p)) ?? 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k); }, [posts, dim]);
+  const themes = ds.themes.filter((t) => posts.some((p) => p.themeId === t.id));
   const formats = FORMATS.filter((f) => posts.some((p) => p.format === f.id));
   const themeName = (id: string) => ds.themes.find((t) => t.id === id)?.name ?? id;
   const totalAgg = aggregate(posts, metric, agg);
   const coverage = totalAgg.nValid;
 
-  const cellPosts = (r: string, c: string) => posts.filter((p) => rowOf(p) === r && p.format === c);
+  const cellPosts = (r: string, c: string) => posts.filter((p) => p.themeId === r && p.format === c);
   const filtered = useMemo(() => {
     let ps = posts;
-    if (cell) ps = ps.filter((p) => rowOf(p) === cell.r && p.format === cell.c);
+    if (cell) ps = ps.filter((p) => p.themeId === cell.r && p.format === cell.c);
     if (classPick.type) ps = ps.filter((p) => matchesPick(p, classPick, classPick.others));
     if (search.trim()) { const q = search.toLowerCase(); ps = ps.filter((p) => p.caption.toLowerCase().includes(q) || p.title.toLowerCase().includes(q) || p.url.toLowerCase().includes(q) || (p.classification ?? '').toLowerCase().includes(q) || (p.subclassification ?? '').toLowerCase().includes(q)); }
     return ps;
-  }, [posts, cell, search, classPick, dim]);
+  }, [posts, cell, search, classPick]);
   const rankMetric: PostMetricId = net === 'all' ? (metric === 'kpi' ? 'engagement' : metric) : 'kpi';
   const ranked = useMemo(() => [...filtered].sort((a, b) => (postMetric(b, rankMetric) ?? -1) - (postMetric(a, rankMetric) ?? -1)), [filtered, rankMetric]);
 
@@ -71,7 +67,7 @@ export function Contents() {
     }));
   };
   const fmtRows = useMemo(() => barRows((p) => p.format, (k) => FORMAT_BY_ID[k as FormatId].name), [posts, barStat, metric, minN]);
-  const typeRows = useMemo(() => barRows(rowOf, (k) => k), [posts, barStat, metric, minN, dim]);
+  const themeRows = useMemo(() => barRows((p) => p.themeId, themeName), [posts, barStat, metric, minN, ds.themes]);
   const refM = useRef<HTMLDivElement>(null), refF = useRef<HTMLDivElement>(null), refT = useRef<HTMLDivElement>(null);
   const statLabel = barStat === 'volume' ? 'Volume de publicações' : barStat === 'taxa' ? 'Taxa de engajamento (agregada)' : `${mdef.label} — ${barStat === 'total' ? 'total' : barStat === 'media' ? 'média por publicação' : 'mediana por publicação'}`;
 
@@ -93,49 +89,48 @@ export function Contents() {
   ];
   const exportRank = (): Table => ({ name: 'ranking-publicacoes', headers: ['Data', 'Rede', 'Perfil', 'Descrição', 'Formato', 'Formato na planilha', 'Tema', 'Tipo de classificação', 'Subtipo de classificação', 'Projeto?', 'Ao vivo?', 'Visualizações', 'Impressões', 'Curtidas', 'Comentários', 'Compartilhamentos', 'Salvamentos', 'Cliques no link', 'Engajamento', 'Taxa de engajamento (%)', 'Base da taxa', 'Link', 'Anotação'],
     rows: ranked.map((p) => [p.date, PLATFORM_BY_ID[p.platform].name, ds.profiles.find((x) => x.id === p.profileId)?.name, p.caption, FORMAT_BY_ID[p.format].name, p.nativeFormat, themeName(p.themeId), p.classification, p.subclassification, p.project, p.live === null ? null : p.live ? 'Sim' : 'Não', p.metrics.views, p.metrics.impressions, p.metrics.likes, p.metrics.comments, p.metrics.shares, p.metrics.saves, p.metrics.clicks, p.metrics.engagement, p.metrics.er, p.metrics.erBase === 'impressions' ? 'impressões' : p.metrics.erBase === 'views' ? 'visualizações' : null, p.url, noteOf(p)?.text ?? null]) });
-  const exportMatrix = (): Table => ({ name: `matriz-${dim}-formato`, headers: [dimLabel, ...formats.flatMap((f) => [`${f.name} — ${mdef.label}`, `${f.name} — n`])],
-    rows: rowKeys.map((k) => [k, ...formats.flatMap((f) => { const a = aggregate(cellPosts(k, f.id), metric, agg); return [a.value, a.n]; })]) });
+  const exportMatrix = (): Table => ({ name: 'matriz-tema-formato', headers: ['Tema', ...formats.flatMap((f) => [`${f.name} — ${mdef.label}`, `${f.name} — n`])],
+    rows: themes.map((t) => [t.name, ...formats.flatMap((f) => { const a = aggregate(cellPosts(t.id, f.id), metric, agg); return [a.value, a.n]; })]) });
 
   return (
     <div className="stack">
       <ClassificationExplorer posts={posts} minN={minN} pick={classPick} onPick={(pick, others) => setClassPick({ ...pick, others })} />
 
-      <Section title={`Matriz de desempenho por ${dimLabel.toLowerCase()} e formato`} sub="Clique em uma célula para ver os conteúdos que compõem o resultado">
+      <Section title="Matriz de desempenho por tema e formato" sub="Clique em uma célula para ver os conteúdos que compõem o resultado">
         <Panel title={`${net === 'all' ? 'Redes selecionadas' : PLATFORM_BY_ID[net].name} · ${mdef.label}${agg === 'media' ? ' médio' : agg === 'mediana' ? ' mediano' : ''} por publicação`} tools={<ExportButtons table={exportMatrix} />}>
           <div className="f-row">
-            <div className="f-group"><span className="f-label">Linhas</span><Segmented value={dim} label="Linhas da matriz" options={[{ id: 'tipo', label: 'Tipo' }, { id: 'subtipo', label: 'Subtipo' }]} onChange={(v) => { setDim(v); setCell(null); }} /></div>
             <div className="f-group"><span className="f-label">Rede</span><Select label="Rede da análise" value={net} options={[{ id: 'all', label: 'Todas as redes selecionadas' }, ...active.map((p) => ({ id: p as string, label: PLATFORM_BY_ID[p].name }))]} onChange={(v) => { setNetPick(v as never); setCell(null); }} /></div>
             <div className="f-group"><span className="f-label">Métrica</span><Select label="Métrica" value={metric} options={POST_METRICS.filter((m) => net !== 'all' || m.id !== 'kpi').map((m) => ({ id: m.id, label: m.label }))} onChange={setMetric} /></div>
             <div className="f-group"><span className="f-label">Agregação</span><Segmented value={agg} label="Agregação" options={[{ id: 'media', label: 'Média' }, { id: 'mediana', label: 'Mediana' }, { id: 'total', label: metric === 'er' ? 'Taxa agregada' : 'Total' }]} onChange={setAgg} /></div>
             <div className="f-group"><span className="f-label">Amostra mínima (n)</span><Select label="Amostra mínima" value={minN} options={[1, 3, 5, 10].map((n) => ({ id: n, label: `n ≥ ${n}` }))} onChange={setMinN} /></div>
           </div>
           <p className="small muted" style={{ margin: '10px 0 14px' }}>{fmtInt(posts.length)} publicações no recorte · {fmtInt(coverage)} com a métrica “{mdef.label}” disponível{coverage < posts.length ? ` (${fmtInt(posts.length - coverage)} em redes que não a fornecem, fora da conta)` : ''} · {mdef.label} {agg === 'media' ? 'médio' : agg === 'mediana' ? 'mediano' : 'total'}: <b>{fmtMetric(totalAgg.value, metric)}</b></p>
-          {rowKeys.length && formats.length ? (
+          {themes.length && formats.length ? (
             <>
-              <HeatTable rows={rowKeys.map((k) => ({ key: k, label: k }))} cols={formats.map((f) => ({ key: f.id, label: f.name }))} minN={minN} selected={cell}
+              <HeatTable rows={themes.map((t) => ({ key: t.id, label: t.name }))} cols={formats.map((f) => ({ key: f.id, label: f.name }))} minN={minN} selected={cell}
                 cell={(r, c) => { const a = aggregate(cellPosts(r, c), metric, agg); return { value: a.nValid ? a.value : null, text: fmtMetric(a.value, metric), n: a.n }; }}
                 onCell={(r, c) => { setCell((cur) => (cur && cur.r === r && cur.c === c ? null : { r, c })); document.getElementById('ranking')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
-              <p className="small" style={{ marginTop: 8 }}>Exemplo de leitura: veja, em cada linha, qual formato entrega o maior {mdef.label.toLowerCase()} para o {dimLabel.toLowerCase()}. Passe o mouse sobre a célula para ver quantas publicações há em cada combinação.</p>
+              <p className="small" style={{ marginTop: 8 }}>Exemplo de leitura: veja, em cada linha, qual formato entrega o maior {mdef.label.toLowerCase()} para o tema. Passe o mouse sobre a célula para ver quantas publicações há em cada combinação.</p>
             </>
           ) : <Empty>Sem publicações para os filtros atuais.</Empty>}
         </Panel>
       </Section>
 
-      <Section title={`Formatos e ${dim === 'tipo' ? 'tipos' : 'subtipos'}`} sub="Volume, total, média/mediana por publicação e taxa, com o tamanho da amostra em cada grupo">
+      <Section title="Formatos e temas" sub="Volume, total, média/mediana por publicação e taxa, com o tamanho da amostra em cada grupo">
         <div className="f-row" style={{ marginBottom: 12 }}>
           <div className="f-group"><span className="f-label">Medida das barras</span><Segmented value={barStat} label="Medida das barras" options={[{ id: 'volume', label: 'Volume' }, { id: 'total', label: 'Total' }, { id: 'media', label: 'Média' }, { id: 'mediana', label: 'Mediana' }, { id: 'taxa', label: 'Taxa' }]} onChange={setBarStat} /></div>
           <span className="small muted">{statLabel}. Barras esmaecidas = amostra pequena (n &lt; {minN}).</span>
         </div>
         <div className="grid g2">
           <Panel title="Por formato" tools={<PngButton target={refF} name="por-formato" />}><Well><div ref={refF}><HBars aria="Desempenho por formato" labelW={150} rows={fmtRows} /></div></Well></Panel>
-          <Panel title={`Por ${dimLabel.toLowerCase()}`} tools={<PngButton target={refT} name={`por-${dim}`} />}><Well><div ref={refT}><HBars aria={`Desempenho por ${dimLabel.toLowerCase()}`} labelW={230} rows={typeRows} /></div></Well></Panel>
+          <Panel title="Por tema" tools={<PngButton target={refT} name="por-tema" />}><Well><div ref={refT}><HBars aria="Desempenho por tema" labelW={230} rows={themeRows} /></div></Well></Panel>
         </div>
       </Section>
 
       <Section title="Ranking de publicações" id="ranking" sub={net === 'all' ? 'Em todas as redes, o ranking usa a métrica escolhida; para o KPI principal, selecione uma rede' : `Ordenado pelo KPI principal de ${PLATFORM_BY_ID[net].name}: ${PLATFORM_BY_ID[net].kpiLabel}`}>
         <Panel light title="Publicações" tools={<><input className="inp" placeholder="Buscar texto, link, tipo ou subtipo" aria-label="Buscar publicações" value={search} onChange={(e) => setSearch(e.target.value)} /><ExportButtons table={exportRank} /></>}>
           {classPick.type && <div className="flex" style={{ marginBottom: 10 }}><span className="pill req">Classificação: {classPick.type}{classPick.sub ? ` › ${classPick.sub === '__outros__' ? 'Outros subtipos' : classPick.sub}` : ''}</span><button className="btn sm" onClick={() => setClassPick({ type: null, sub: null, others: [] })}>Limpar</button></div>}
-          {cell && <div className="flex" style={{ marginBottom: 10 }}><span className="pill req">Filtro da matriz: {cell.r} × {FORMAT_BY_ID[cell.c as FormatId].name}</span><button className="btn sm" onClick={() => setCell(null)}>Limpar</button></div>}
+          {cell && <div className="flex" style={{ marginBottom: 10 }}><span className="pill req">Filtro da matriz: {themeName(cell.r)} × {FORMAT_BY_ID[cell.c as FormatId].name}</span><button className="btn sm" onClick={() => setCell(null)}>Limpar</button></div>}
           <DataTable rows={ranked} cols={cols} rowKey={(p) => p.id} onRowClick={setOpenPost} pageSize={10} />
           <p className="small muted" style={{ marginTop: 8 }}>Clique em uma linha para ver o detalhe, o link e reclassificar o tema (ajuste local; a fonte oficial do tema é a planilha). “Não se aplica” = publicação sem proposição vinculada.</p>
         </Panel>

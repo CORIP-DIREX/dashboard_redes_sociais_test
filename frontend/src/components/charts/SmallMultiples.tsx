@@ -93,20 +93,17 @@ export function SmallMultiples({ labels, rows, markers = [], selected, onSelect,
                   {i !== 1 && <text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="#4f6b70">{row.fmt(t)}</text>}
                 </g>
               ))}
-              {selected != null && <rect x={Math.max(L, x(selected) - slot / 2)} y={top} width={Math.min(slot, W - R - L)} height={PLOT} fill="#36c7a6" fillOpacity={0.18} stroke="#36c7a6" strokeOpacity={0.55} />}
               {markers.map((m) => <line key={`m-${m.index}-${m.label}`} x1={x(m.index)} x2={x(m.index)} y1={top} y2={bottom} stroke="#7a56d6" strokeOpacity={0.3} strokeDasharray="2 3" />)}
               {xs.length > 0 && <path d={d} fill="none" stroke={row.color} strokeWidth={2.3} strokeDasharray={row.dash} strokeLinejoin="round" strokeLinecap="round" />}
               {row.values.map((v, i) => (v !== null && (n <= 40 || ((row.values[i - 1] ?? null) === null && (row.values[i + 1] ?? null) === null))
                 ? <circle key={i} cx={x(i)} cy={y(v)} r={2.8} fill={row.color} stroke="#fff" strokeWidth={1} /> : null))}
               {(row.peaks ?? []).map((i) => { const v = row.values[i]; return v === null || v === undefined ? null : <circle key={`pk-${i}`} cx={x(i)} cy={y(v)} r={6.5} fill="#f5a623" stroke="#07333a" strokeWidth={2} />; })}
-              {active !== null && <line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="#07333a" strokeWidth={hover === null ? 2.2 : 1} strokeDasharray={hover === null ? '4 3' : undefined} />}
-              {selected != null && row.values[selected] != null && <circle cx={x(selected)} cy={y(row.values[selected] as number)} r={14} fill="#36c7a6" fillOpacity={0.28} />}
-              {active !== null && row.values[active] != null && <circle cx={x(active)} cy={y(row.values[active] as number)} r={selected === active ? 8 : 5.5} fill="#36c7a6" stroke="#07333a" strokeWidth={selected === active ? 3 : 2} />}
+              {active !== null && <line x1={x(active)} x2={x(active)} y1={top} y2={bottom} stroke="#07333a" strokeWidth={hover === null ? 1.6 : 1} />}
+              {active !== null && row.values[active] != null && <circle cx={x(active)} cy={y(row.values[active] as number)} r={5.5} fill="#36c7a6" stroke="#07333a" strokeWidth={2} />}
             </g>
           );
         })}
-        {labels.map((lb, i) => (i % every === 0 && i !== selected ? <text key={i} x={x(i)} y={H - 12} textAnchor="middle" fontSize={13} fill="#4f6b70">{lb}</text> : null))}
-        {selected != null && labels[selected] && <g><rect x={Math.min(Math.max(x(selected) - 46, 2), W - 94)} y={H - 27} width={92} height={20} rx={10} fill="#07333a" /><text x={Math.min(Math.max(x(selected), 48), W - 48)} y={H - 13} textAnchor="middle" fontSize={12.5} fontWeight={800} fill="#fff">{labels[selected]}</text></g>}
+        {labels.map((lb, i) => (i % every === 0 ? <text key={i} x={x(i)} y={H - 12} textAnchor="middle" fontSize={13} fill="#4f6b70">{lb}</text> : null))}
         {markers.map((m) => <path key={`d-${m.index}-${m.label}`} d={`M${x(m.index)},${H - AXIS + 2} l5,5 l-5,5 l-5,-5 z`} fill="#7a56d6"><title>{m.label}</title></path>)}
       </svg>
       {hover !== null && (

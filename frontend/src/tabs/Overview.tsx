@@ -30,13 +30,19 @@ export function Overview() {
     return { name: PLATFORM_BY_ID[p].name, value: r.value, delta: r.delta };
   })])) as Record<string, NetRow[]>, [ds, sel, range, prev.start, benchDays, plats.join()]);
   const SHORT: Record<string, string> = { audiencia: 'Audiência', distribuicao: 'Visualizações', interacoes: 'Engajamento', eficiencia: 'Eficiência' };
+  const SUPPORT: Record<string, string> = {
+    audiencia: 'seguidores atuais, perdas, saldo líquido e crescimento',
+    distribuicao: 'visualizações, impressões e publicações',
+    interacoes: 'curtidas, comentários, compartilhamentos e salvamentos',
+    eficiencia: 'médias por publicação, taxa de engajamento e visualizações/seguidores',
+  };
 
   return (
     <div className="stack">
       <Section title="Resumo de Métricas">
         {!hasFollowers && <Note>Audiência (seguidores, novos, perdas e saldo) aparece como n/d: a planilha atual traz essas colunas vazias ou quase vazias. Veja “Limitações da base” em Metodologia.</Note>}
-        <div className="sec-grid" style={{ marginTop: hasFollowers ? 0 : 12 }}>
-          {SECTIONS.map((c) => <SectionCard key={c.id} title={SHORT[c.id]} principal={c.id === 'interacoes'} main={kpis[c.main]} others={c.others.map((id) => kpis[id])} />)}
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', marginTop: hasFollowers ? 0 : 12 }}>
+          {SECTIONS.map((c) => <SectionCard key={c.id} title={SHORT[c.id]} support={SUPPORT[c.id]} principal={c.id === 'interacoes'} main={kpis[c.main]} others={c.others.map((id) => kpis[id])} />)}
         </div>
       </Section>
 
@@ -135,7 +141,7 @@ function WeeklyByNetwork() {
   const ref = useRef<HTMLDivElement>(null);
   const buckets = useMemo(() => makeBuckets(range, gran), [range, gran]);
   const plats = activePlatforms(sel).filter((p) => !sel.profileIds.length || sel.profileIds.some((id) => id.startsWith(p + '-')));
-  const series = plats.map((p) => ({ id: p, label: PLATFORM_BY_ID[p].name, color: PLATFORM_BY_ID[p].color, dash: PLATFORM_BY_ID[p].dash, width: 1.3, values: bucketValues(buildTable(ds, { ...sel, platforms: [p] }), 'engagement', buckets) }));
+  const series = plats.map((p) => ({ id: p, label: PLATFORM_BY_ID[p].name, color: PLATFORM_BY_ID[p].color, dash: PLATFORM_BY_ID[p].dash, values: bucketValues(buildTable(ds, { ...sel, platforms: [p] }), 'engagement', buckets) }));
   return (
     <Section title="Evolução do engajamento por rede" sub="Engajamento básico é comparável entre redes; para outras métricas, veja a aba Evolução e redes">
       <Panel title="Engajamento total por rede" tools={<><Select label="Granularidade" value={gran} options={[{ id: 'dia', label: 'Diária' }, { id: 'semana', label: 'Semanal' }, { id: 'mes', label: 'Mensal' }]} onChange={setGran} /><PngButton target={ref} name="engajamento-por-rede" /></>}>

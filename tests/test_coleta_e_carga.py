@@ -37,7 +37,6 @@ def test_cache_roundtrip(tmp_path, monkeypatch, bruto):
 def test_carga_ponta_a_ponta_json_valido_e_manifest_coerente(tmp_path, monkeypatch, bruto):
     monkeypatch.setattr(config, "PASTA_DADOS", tmp_path)
     monkeypatch.setattr(config, "PASTA_PUBLICACOES", tmp_path / "publicacoes")
-    monkeypatch.setattr(config, "DATA_INICIO_DADOS", "2000-01-01")  # a fixture tem datas anteriores ao corte real
     tabelas = transformar_dados.fn(coleta._uniformizar_tipos(bruto), {"anotacoes": [{"titulo": "evento"}]})
     manifest = carga.salvar_dados_json.fn(tabelas)
 
@@ -74,13 +73,3 @@ def test_anotacoes_indisponiveis_nao_apagam_o_arquivo_publicado(tmp_path, monkey
 
     carga.salvar_dados_json.fn(transformar_dados.fn(b, {"anotacoes": []}))  # todas excluídas
     assert json.loads((tmp_path / "anotacoes.json").read_text(encoding="utf-8")) == []
-
-
-def test_corte_de_dados_descarta_linhas_anteriores_ao_inicio(monkeypatch, bruto):
-    monkeypatch.setattr(config, "DATA_INICIO_DADOS", "2000-01-01")
-    todas = transformar_dados.fn(coleta._uniformizar_tipos(bruto), {})["base"]
-    meio = todas["data"].sort_values().iloc[len(todas) // 2]
-    monkeypatch.setattr(config, "DATA_INICIO_DADOS", str(meio.date()))
-    cortada = transformar_dados.fn(coleta._uniformizar_tipos(bruto), {})["base"]
-    assert 0 < len(cortada) < len(todas)
-    assert cortada["data"].min() >= meio

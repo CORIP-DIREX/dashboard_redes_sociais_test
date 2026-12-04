@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefCallback, type RefObject } from 'react';
 import { niceScale, heatColor, HEAT, SEQ } from './scale';
-import { downloadSvgPng } from '../../utils/export';
+import { downloadSvgPng, EXPORT_W } from '../../utils/export';
 import { PLATFORM_LOGO } from '../../data/logos';
 import { BRAZIL_STATES, BRAZIL_VB_W, BRAZIL_VIEWBOX } from '../../data/brazilMap';
 
@@ -30,9 +30,25 @@ export function useWidth(): [RefCallback<HTMLDivElement> & RefObject<HTMLDivElem
   return [ref, w];
 }
 
+/**
+ * PNG para documentos A4: o gráfico é redesenhado por um instante na largura fixa de exportação (EXPORT_W),
+ * para que fontes e proporções fiquem iguais em qualquer tamanho de tela, e depois volta ao normal.
+ */
+async function exportarPng(el: HTMLElement, name: string) {
+  const antes = el.style.width;
+  el.style.width = `${EXPORT_W}px`;
+  await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 150)));
+  try {
+    const s = el.querySelector('svg');
+    if (s) downloadSvgPng(s as SVGSVGElement, name);
+  } finally {
+    el.style.width = antes;
+  }
+}
+
 export function PngButton({ target, name }: { target: RefObject<HTMLElement> | (() => HTMLElement | null); name: string }) {
   return (
-    <button className="btn sm" title="Baixar gráfico em PNG" onClick={() => { const el = typeof target === 'function' ? target() : target.current; const s = el?.querySelector('svg'); if (s) downloadSvgPng(s as SVGSVGElement, name); }}>PNG</button>
+    <button className="btn sm" title="Baixar gráfico em PNG (formato A4)" onClick={() => { const el = typeof target === 'function' ? target() : target.current; if (el) void exportarPng(el, name); }}>PNG</button>
   );
 }
 

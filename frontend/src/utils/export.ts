@@ -85,15 +85,30 @@ export function downloadXlsx(t: Table, filename = t.name) {
 }
 
 /* ---------- gráficos: SVG / PNG ---------- */
+/**
+ * Formato do PNG pensado para documentos A4 (retrato, margens de 2 cm → 17 cm úteis):
+ * - largura lógica fixa (EXPORT_W): o gráfico é redesenhado nessa largura, então o tamanho relativo
+ *   das fontes é sempre o mesmo no papel (≈ 8 pt para texto de 12 px);
+ * - resolução de 300 dpi na largura útil (2008 px) e metadado de dpi gravado no PNG, para o Word/Docs
+ *   inserir a imagem já com 17 cm, sem precisar redimensionar.
+ */
+export const EXPORT_W = 700;
+const A4_LARGURA_CM = 17;
+const DPI = 300;
+const PX_LARGURA = Math.round((A4_LARGURA_CM / 2.54) * DPI);
+
 function serialize(svg: SVGSVGElement): { xml: string; w: number; h: number } {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   const vb = svg.viewBox.baseVal;
-  const w = vb.width || svg.clientWidth, h = vb.height || svg.clientHeight;
+  const vw = vb.width || svg.clientWidth, vh = vb.height || svg.clientHeight;
+  // dimensões de saída na largura fixa; o viewBox faz o conteúdo acompanhar a proporção
+  const w = EXPORT_W, h = Math.round((vh * EXPORT_W) / (vw || 1));
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', String(w));
   clone.setAttribute('height', String(h));
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#ffffff');
+  bg.setAttribute('x', String(vb.x || 0)); bg.setAttribute('y', String(vb.y || 0));
+  bg.setAttribute('width', String(vw)); bg.setAttribute('height', String(vh)); bg.setAttribute('fill', '#ffffff');
   clone.insertBefore(bg, clone.firstChild);
   return { xml: new XMLSerializer().serializeToString(clone), w, h };
 }
@@ -123,22 +138,32 @@ function assinatura(ctx: CanvasRenderingContext2D, w: number, y: number) {
   ctx.fillText(nome, xTexto, base + 6);
   ctx.restore();
 }
+/** Grava o dpi (chunk pHYs) logo após o IHDR, para o PNG abrir no tamanho físico correto. */
+async function comDpi(blob: Blob, dpi: number): Promise<Blob> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const ppm = Math.round(dpi / 0.0254);
+  const body = [...enc.encode('pHYs'), ...u32(ppm).reverse(), ...u32(ppm).reverse(), 1];
+  const crc = crc32(new Uint8Array(body));
+  const chunk = [0, 0, 0, 9, ...body, (crc >>> 24) & 255, (crc >>> 16) & 255, (crc >>> 8) & 255, crc & 255];
+  const corte = 33; // assinatura (8) + IHDR (25)
+  return new Blob([buf.slice(0, corte), new Uint8Array(chunk), buf.slice(corte)] as unknown as BlobPart[], { type: 'image/png' });
+}
 export function downloadSvgPng(svg: SVGSVGElement, filename: string) {
   const { xml, w, h } = serialize(svg);
   const img = new Image();
   const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
   img.onload = () => {
-    const scale = 2;
+    const scale = PX_LARGURA / w;
     const c = document.createElement('canvas');
-    c.width = w * scale; c.height = (h + ALTURA_ASSINATURA) * scale;
+    c.width = PX_LARGURA; c.height = Math.round((h + ALTURA_ASSINATURA) * scale);
     const ctx = c.getContext('2d')!;
     ctx.scale(scale, scale);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h + ALTURA_ASSINATURA);
-    ctx.drawImage(img, 0, 0);
+    ctx.drawImage(img, 0, 0, w, h);
     assinatura(ctx, w, h);
     URL.revokeObjectURL(url);
-    c.toBlob((b) => b && downloadBlob(b, `${filename}.png`));
+    c.toBlob(async (b) => { if (b) downloadBlob(await comDpi(b, DPI).catch(() => b), `${filename}.png`); });
   };
   img.src = url;
 }

@@ -181,10 +181,10 @@ export function Legend({ items, off, toggle }: { items: { id: string; label: str
 
 /* ------------------------------------------------------------------ BARRAS HORIZONTAIS */
 export interface HBarRow { key: string; label: string; value: number | null; text: string; color?: string; sub?: string; tip?: string; faded?: boolean; onClick?: () => void; active?: boolean }
-export function HBars({ rows, max, aria, labelW = 190, rowH = 34, color = '#134e5e' }: { rows: HBarRow[]; max?: number; aria: string; labelW?: number; rowH?: number; color?: string }) {
+export function HBars({ rows, max, aria, labelW = 190, rowH = 34, color = '#134e5e', right = 96, barH }: { rows: HBarRow[]; max?: number; aria: string; labelW?: number; rowH?: number; color?: string; right?: number; barH?: number }) {
   const [ref, W] = useWidth();
   const lw = Math.min(labelW, W * 0.4);
-  const right = 96;
+  const bh = barH ?? rowH - 12;
   const m = max ?? Math.max(1e-9, ...rows.map((r) => r.value ?? 0));
   const H = rows.length * rowH + 4;
   return (
@@ -199,7 +199,7 @@ export function HBars({ rows, max, aria, labelW = 190, rowH = 34, color = '#134e
               {logoOf(r.key)
                 ? <><image href={logoOf(r.key)} x={4} y={y0 + rowH / 2 - 14} width={18} height={18} /><T x={28} y={y0 + rowH / 2 - 1} fill="#2f5258" size={12.5}>{r.label}</T></>
                 : <T x={lw - 8} y={y0 + rowH / 2 - 1} anchor="end" fill="#2f5258" size={12.5}>{r.label.length > 40 ? r.label.slice(0, 39) + '…' : r.label}</T>}
-              {r.value === null ? <T x={lw} y={y0 + rowH / 2 - 1} italic fill="#8aa1a5" size={12}>indisponível</T> : <rect x={lw} y={y0 + 4} width={bw} height={rowH - 12} rx={3} fill={r.color ?? color} />}
+              {r.value === null ? <T x={lw} y={y0 + rowH / 2 - 1} italic fill="#8aa1a5" size={12}>indisponível</T> : <rect x={lw} y={y0 + (rowH - 2 - bh) / 2} width={bw} height={bh} rx={3} fill={r.color ?? color} />}
               {r.value !== null && <T x={lw + bw + 6} y={y0 + rowH / 2 - 1} weight={800} fill="#07333a" size={12.5}>{r.text}</T>}
               {r.sub && <T x={W} y={y0 + rowH / 2 - 1} anchor="end" size={11} fill="#6e898e">{r.sub}</T>}
             </g>

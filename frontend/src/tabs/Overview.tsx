@@ -66,8 +66,8 @@ function ShareSection() {
   return (
     <Section title="Participação de cada rede nos resultados" sub="Participação percentual dentro do recorte selecionado">
       <Panel title={`Participação por rede — ${def.label}`} sub="Redes sem a métrica aparecem como indisponíveis (não entram no 100%)." tools={<><Select label="Métrica de participação" value={metric} options={SHARE_METRICS.filter((m) => PLATFORMS.some((p) => KPI_BY_ID[m.id].covers(p.id)))} onChange={setMetric} /><PngButton target={ref} name="participacao-por-rede" /></>}>
-        <Well><div ref={ref} style={{ maxWidth: 760 }}>
-          <HBars aria={`Participação de cada rede em ${def.label}`} labelW={140} rowH={30} barH={16} right={130} barScale={0.8} rows={sorted.map((r) => ({
+        <Well><div ref={ref} style={{ width: '70%', margin: '0 auto' }}>
+          <HBars aria={`Participação de cada rede em ${def.label}`} labelW={140} rowH={30} barH={16} right={130} rows={sorted.map((r) => ({
             key: r.p, label: PLATFORM_BY_ID[r.p].name, value: r.v, color: PLATFORM_BY_ID[r.p].color,
             text: r.v === null ? ND : `${fmtShare((r.v / (rows.total || 1)) * 100)} · ${fmtKpi(r.v, def.fmt)}`,
           }))} />

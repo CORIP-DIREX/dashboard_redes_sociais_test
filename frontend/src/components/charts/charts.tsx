@@ -36,13 +36,16 @@ export function useWidth(): [RefCallback<HTMLDivElement> & RefObject<HTMLDivElem
  */
 async function exportarPng(el: HTMLElement, name: string) {
   const antes = el.style.width;
+  const maxAntes = el.style.maxWidth;
   el.style.width = `${EXPORT_W}px`;
+  el.style.maxWidth = 'none';
   await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 150)));
   try {
     const s = el.querySelector('svg');
     if (s) downloadSvgPng(s as SVGSVGElement, name);
   } finally {
     el.style.width = antes;
+    el.style.maxWidth = maxAntes;
   }
 }
 

@@ -184,7 +184,7 @@ export function Legend({ items, off, toggle }: { items: { id: string; label: str
 
 /* ------------------------------------------------------------------ BARRAS HORIZONTAIS */
 export interface HBarRow { key: string; label: string; value: number | null; text: string; color?: string; sub?: string; tip?: string; faded?: boolean; onClick?: () => void; active?: boolean }
-export function HBars({ rows, max, aria, labelW = 190, rowH = 34, color = '#134e5e', right = 96, barH }: { rows: HBarRow[]; max?: number; aria: string; labelW?: number; rowH?: number; color?: string; right?: number; barH?: number }) {
+export function HBars({ rows, max, aria, labelW = 190, rowH = 34, color = '#134e5e', right = 96, barH, barScale = 1 }: { rows: HBarRow[]; max?: number; aria: string; labelW?: number; rowH?: number; color?: string; right?: number; barH?: number; barScale?: number }) {
   const [ref, W] = useWidth();
   const lw = Math.min(labelW, W * 0.4);
   const bh = barH ?? rowH - 12;
@@ -194,7 +194,7 @@ export function HBars({ rows, max, aria, labelW = 190, rowH = 34, color = '#134e
     <div className="chart" ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={aria} style={{ display: 'block' }}>
         {rows.map((r, i) => {
-          const y0 = i * rowH + 3, bw = Math.max(r.value ? 2 : 0, ((W - lw - right) * (r.value ?? 0)) / m);
+          const y0 = i * rowH + 3, bw = Math.max(r.value ? 2 : 0, ((W - lw - right) * (r.value ?? 0)) / m) * barScale;
           return (
             <g key={r.key} onClick={r.onClick} style={{ cursor: r.onClick ? 'pointer' : 'default' }} opacity={r.faded ? 0.55 : 1}>
               {r.tip && <title>{r.tip}</title>}

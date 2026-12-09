@@ -10,7 +10,7 @@ import {
 } from '../domain/performance';
 import { useStore } from '../state/store';
 import type { IndexWeights, PlatformId } from '../types';
-import { Columns, HBars, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
+import { HBars, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
 import { DataTable, Empty, ExportButtons, Note, Panel, PlatformBadge, Section, Segmented, Select, Well, type Col } from '../components/ui/ui';
 import type { Table } from '../utils/export';
 
@@ -334,8 +334,8 @@ function MatrixSection({ cur, nets }: { cur: Scored[]; nets: PlatformId[] }) {
           <HeatTable byRow rowHead="Rede" rows={nets.map((p) => ({ key: p as string, label: PLATFORM_BY_ID[p].name }))} cols={cols} minN={minN} cell={cellOf} />
         </Panel>
         <Panel title="Dia da semana" sub="Mediana do índice relativo: cada publicação dividida pela mediana da sua rede no período (1× = típico). Assim, redes grandes não dominam o resultado. Data de publicação; a planilha não traz a hora." tools={<PngButton target={box} name="indice-dia-semana" />}>
-          <Well><div ref={box}><Columns aria="Índice relativo mediano por dia da semana" height={240} rows={days.map((x) => ({ key: String(x.d), label: DIAS[x.d], value: x.m ?? 0, text: fmtX(x.m), color: x.m === best ? '#17705f' : '#9fc3c4' }))} /></div></Well>
-          <p className="small muted" style={{ marginTop: 6 }}>{days.map((x) => `${DIAS[x.d]}: ${fmtInt(x.n)}`).join(' · ')} publicações.</p>
+          <Well><div ref={box}><HBars aria="Índice relativo mediano por dia da semana" labelW={56} rowH={56} barH={30} right={70} max={Math.max(1e-9, ...days.map((x) => x.m ?? 0))}
+            rows={days.map((x) => ({ key: `dia${x.d}`, label: DIAS[x.d], value: x.m ?? 0, text: fmtX(x.m), color: x.m === best ? '#17705f' : '#9fc3c4', faded: x.n < BENCH_MIN_N, tip: `${DIAS[x.d]}: ${fmtX(x.m)} a mediana da rede · ${fmtInt(x.n)} publicações` }))} /></div></Well>
         </Panel>
       </div>
     </Section>

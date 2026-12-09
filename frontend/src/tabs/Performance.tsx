@@ -10,7 +10,7 @@ import {
 } from '../domain/performance';
 import { useStore } from '../state/store';
 import type { IndexWeights, PlatformId } from '../types';
-import { Columns, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
+import { Columns, HBars, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
 import { DataTable, Empty, ExportButtons, Note, Panel, PlatformBadge, Section, Segmented, Select, Well, type Col } from '../components/ui/ui';
 import type { Table } from '../utils/export';
 
@@ -58,7 +58,7 @@ function PerformanceBody({ w, range }: { w: IndexWeights; range: Range }) {
       <Headline S={S} P={P} cur={cur} ref_={ref} conc={conc} benchDays={benchDays} />
       <Insights cur={cur} S={S} conc={conc} meds={meds} qmeds={qmeds} />
       <Evolution cur={cur} range={range} nets={nets} meds={meds} />
-      <Anatomy cur={cur} nets={nets} />
+      <Anatomy cur={cur} ref_={ref} nets={nets} />
       <QuadrantSection cur={cur} qmeds={qmeds} nets={nets} onPost={setOpenPost} />
       <MatrixSection cur={cur} nets={nets} />
       <Ranking cur={cur} meds={meds} qmeds={qmeds} onPost={setOpenPost} themeName={(id) => ds.themes.find((t) => t.id === id)?.name ?? id} />
@@ -197,20 +197,46 @@ function Evolution({ cur, range, nets, meds }: { cur: Scored[]; range: Range; ne
   );
 }
 
-/* ---------------------------------------------------------------- anatomia (composição) */
-function Anatomy({ cur, nets }: { cur: Scored[]; nets: PlatformId[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const rows = nets.map((p) => {
-    const s = summarize(cur.filter((x) => x.p.platform === p));
+/* ---------------------------------------------------------------- anatomia: ranking por rede + mix da interação */
+const INTERACTION_KEYS = ['shares', 'comments', 'likes'] as const;
+function Anatomy({ cur, ref_, nets }: { cur: Scored[]; ref_: Scored[]; nets: PlatformId[] }) {
+  const boxA = useRef<HTMLDivElement>(null);
+  const boxB = useRef<HTMLDivElement>(null);
+  const data = nets.map((p) => {
+    const mine = cur.filter((x) => x.p.platform === p);
+    const s = summarize(mine);
+    const b = benchIndex(mine, ref_.filter((x) => x.p.platform === p));
+    const hasViews = mine.some((x) => x.x.reach !== null);
     const tot = (s.parts.shares + s.parts.comments + s.parts.likes + s.parts.views) || 1;
-    return { key: p as string, label: PLATFORM_BY_ID[p].name, segs: (['views', 'shares', 'comments', 'likes'] as const).map((k) => ({ label: PART_LABEL[k], value: (s.parts[k] / tot) * 100, color: PART_COLORS[k] })) };
+    const inter = s.parts.shares + s.parts.comments + s.parts.likes;
+    return { p, name: PLATFORM_BY_ID[p].name, s, b, hasViews, viewsShare: (s.parts.views / tot) * 100, inter };
   });
-  const exportT = (): Table => ({ name: 'indice-composicao', headers: ['Rede', ...(['views', 'shares', 'comments', 'likes'] as const).map((k) => `${PART_LABEL[k]} (% do índice)`)], rows: rows.map((r) => [r.label, ...r.segs.map((g) => Math.round(g.value * 10) / 10)]) });
+  const ranked = [...data].sort((x, y) => (y.s.median ?? -1) - (x.s.median ?? -1));
+  const mix = data.filter((d) => d.inter > 0);
+  const exportA = (): Table => ({ name: 'indice-por-rede', headers: ['Rede', 'Publicações', 'Índice mediano por publicação (pts)', 'Índice médio por publicação (pts)', 'Benchmark Q1 (pts)', 'Benchmark mediana (pts)', 'Benchmark Q3 (pts)', 'Publicações no benchmark', 'Peso das visualizações no índice (%)'],
+    rows: ranked.map((d) => [d.name, d.s.n, d.s.median, d.s.mean, d.b.q1, d.b.refMedian, d.b.q3, d.b.nRef, d.hasViews ? Math.round(d.viewsShare * 10) / 10 : null]) });
+  const exportB = (): Table => ({ name: 'indice-mix-interacao', headers: ['Rede', 'Publicações', ...INTERACTION_KEYS.map((k) => `${PART_LABEL[k]} (% da Interação Composta)`)],
+    rows: mix.map((d) => [d.name, d.s.n, ...INTERACTION_KEYS.map((k) => Math.round((d.s.parts[k] / d.inter) * 1000) / 10)]) });
   return (
-    <Panel title="Anatomia do índice por rede" sub="Quanto de cada métrica, já com os pesos, compõe o índice de cada rede (% do índice total da rede no período)." tools={<><PngButton target={box} name="indice-composicao" /><ExportButtons table={exportT} /></>}>
-      <Well><div ref={box}><StackedBars rows={rows} aria="Composição do índice por rede" labelW={120} /></div></Well>
-      <SwatchLegend items={(['views', 'shares', 'comments', 'likes'] as const).map((k) => ({ label: PART_LABEL[k], color: PART_COLORS[k] }))} />
-    </Panel>
+    <Section title="Índice por rede" sub="À esquerda, o resultado da publicação típica de cada rede. À direita, como a interação se divide entre compartilhar, comentar e curtir, sem as visualizações, que dominam o índice e escondem essa diferença.">
+      <div className="grid g2">
+        <Panel title="Índice mediano por publicação" sub="Pontos, em ordem decrescente. À direita, a faixa Q1–Q3 das publicações dos dias anteriores ao período (benchmark). Barras esmaecidas: menos de 5 publicações no período; cor clara: rede sem visualizações (índice só de interação)." tools={<><PngButton target={boxA} name="indice-por-rede" /><ExportButtons table={exportA} /></>}>
+          <Well><div ref={boxA}><HBars aria="Índice mediano por publicação, por rede" labelW={120} right={150} max={Math.max(1e-9, ...ranked.map((d) => d.s.median ?? 0))}
+            rows={ranked.map((d) => ({
+              key: d.p as string, label: d.name, value: d.s.median, text: `${fmtIdx(d.s.median)} pts`,
+              color: d.hasViews ? undefined : '#9fc3c4', faded: d.s.n < BENCH_MIN_N,
+              sub: d.b.status === 'insuficiente' ? 'sem histórico' : `ref. ${fmtIdx(d.b.q1)}–${fmtIdx(d.b.q3)}`,
+              tip: `${d.name}: ${fmtInt(d.s.n)} publicações · mediana ${fmtIdx(d.s.median)} pts · média ${fmtIdx(d.s.mean)} pts${d.b.status === 'insuficiente' ? ' · benchmark: histórico insuficiente' : ` · benchmark ${fmtIdx(d.b.q1)} a ${fmtIdx(d.b.q3)} pts (${fmtInt(d.b.nRef)} publicações)`}${d.hasViews ? ` · visualizações = ${fmtPct(d.viewsShare, 0)} do índice` : ' · sem visualizações na planilha'}`,
+            }))} /></div></Well>
+        </Panel>
+        <Panel title="Mix da Interação Composta" sub="Participação de compartilhamentos, comentários e curtidas (já com os pesos) na interação de cada rede, em % da Interação Composta." tools={<><PngButton target={boxB} name="indice-mix-interacao" /><ExportButtons table={exportB} /></>}>
+          <Well><div ref={boxB}><StackedBars aria="Mix da Interação Composta por rede" labelW={120}
+            rows={mix.map((d) => ({ key: d.p as string, label: d.name, segs: INTERACTION_KEYS.map((k) => ({ label: PART_LABEL[k], value: (d.s.parts[k] / d.inter) * 100, color: PART_COLORS[k] })) }))} /></div></Well>
+          <SwatchLegend items={INTERACTION_KEYS.map((k) => ({ label: PART_LABEL[k], color: PART_COLORS[k] }))} />
+          <p className="small muted" style={{ marginTop: 6 }}>Peso das visualizações no índice total: {data.filter((d) => d.hasViews).map((d) => `${d.name} ${fmtPct(d.viewsShare, 0)}`).join(' · ') || ND}.</p>
+        </Panel>
+      </div>
+    </Section>
   );
 }
 

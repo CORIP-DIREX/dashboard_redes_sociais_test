@@ -89,5 +89,10 @@ def reconciliar_com_planilha(df: pd.DataFrame) -> dict:
         if ta.any():
             dpp = (g.loc[ta, "taxa_engajamento"] - g.loc[ta, "taxa_planilha"]).abs()
             item["taxa_dif_mediana_pp"] = round(float(dpp.median()), 4)
+        if "indice_planilha" in g and "indice_desempenho" in g:
+            ia = g["indice_desempenho"].notna() & g["indice_planilha"].notna()
+            if ia.any():
+                dif = (g.loc[ia, "indice_desempenho"] - g.loc[ia, "indice_planilha"]).abs()
+                item["indice_iguais_pct"] = round(float((dif <= 0.01).mean() * 100), 1)
         saida[rede] = item
     return saida

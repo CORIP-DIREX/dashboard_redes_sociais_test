@@ -5,7 +5,7 @@ import { EMPTY_SELECTION, type Selection } from '../domain/aggregate';
 import { LAST_DAY, type Range } from '../domain/dates';
 import { load, save } from '../utils/storage';
 
-export type TabId = 'visao' | 'evolucao' | 'conteudos' | 'publico';
+export type TabId = 'visao' | 'evolucao' | 'conteudos' | 'indice' | 'publico';
 
 export interface AppState {
   sel: Selection;

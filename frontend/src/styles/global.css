@@ -564,3 +564,18 @@ button.effort-row:hover .effort-chev { transform: translateX(2px); }
 .plat-card .pc-detail { display: grid; gap: 6px; padding: 4px 16px 14px; }
 
 .pop-panel .pop-search { position: sticky; top: 0; z-index: 1; width: 100%; margin-bottom: 6px; box-sizing: border-box; }
+
+/* ---------- Índice de Desempenho ---------- */
+.idx-formula { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 14px; background: var(--pale); border-radius: 12px; padding: 14px 16px; }
+.idx-block { display: grid; gap: 6px; align-content: start; }
+.idx-tag { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.idx-terms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.idx-term { background: #fff; border: 1.5px solid var(--line); border-left-width: 6px; border-radius: 8px; padding: 5px 10px; font-weight: 700; font-size: 14px; color: var(--ink); white-space: nowrap; }
+.idx-op { align-self: center; font-size: 22px; color: var(--ink); }
+.idx-result .idx-terms span { background: var(--ink); color: #fff; border-radius: 8px; padding: 5px 12px; font-weight: 800; font-size: 14px; }
+.idx-insights { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.idx-quads { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink-2); }
+.idx-quads i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.idx-mix { display: inline-flex; width: 110px; height: 10px; border-radius: 5px; overflow: hidden; background: #e4ebec; vertical-align: middle; }
+.idx-mix i { display: block; height: 100%; }
+@media (max-width: 820px) { .idx-op { display: none; } }

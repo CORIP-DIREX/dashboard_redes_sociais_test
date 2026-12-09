@@ -11,6 +11,8 @@
 """
 import pandas as pd
 
+from src import config
+
 PARCELAS_ENGAJAMENTO = ["curtidas", "comentarios", "compartilhamentos"]
 # Base das taxas consolidadas (resumo diário e agregado de conteúdos)
 BASE_TAXA_CONSOLIDADA = "visualizações"
@@ -38,6 +40,35 @@ def adicionar_metricas(df: pd.DataFrame) -> pd.DataFrame:
     df["denominador_tipo"] = tipo
     df["taxa_engajamento"] = (df["engajamento"] / valor * 100).astype("Float64")
     return df
+
+
+PARCELAS_INTERACAO_COMPOSTA = ["compartilhamentos", "comentarios", "curtidas"]
+
+
+def adicionar_indice_desempenho(df: pd.DataFrame, pesos: dict | None = None) -> pd.DataFrame:
+    """Acrescenta `interacao_composta`, `alcance_composto` e `indice_desempenho`.
+
+    Reproduz as colunas AV/AW/AX da planilha ("Repercussão Composta" = Índice de Desempenho).
+    Como na fórmula da origem, parcela vazia conta como zero; cada componente só fica NA se
+    TODAS as suas parcelas forem NA, e o índice só fica NA se os dois componentes forem NA.
+    `indice_completo` marca os posts com as quatro métricas presentes (comparação justa).
+    """
+    pesos = pesos or config.PESOS_INDICE
+    df = df.copy()
+    inter = df[PARCELAS_INTERACAO_COMPOSTA]
+    df["interacao_composta"] = sum(
+        inter[c].astype("Float64").fillna(0) * pesos[c] for c in PARCELAS_INTERACAO_COMPOSTA
+    ).where(inter.notna().any(axis=1)).astype("Float64")
+    df["alcance_composto"] = (df["visualizacoes"].astype("Float64") * pesos["visualizacoes"]).astype("Float64")
+    comp = df[["interacao_composta", "alcance_composto"]]
+    df["indice_desempenho"] = comp.sum(axis=1, min_count=1).astype("Float64")
+    df["indice_completo"] = df[PARCELAS_INTERACAO_COMPOSTA + ["visualizacoes"]].notna().all(axis=1)
+    return df
+
+
+def _com_indice(df: pd.DataFrame) -> pd.DataFrame:
+    """Garante as colunas do índice (chamadores antigos/testes passam a base sem elas)."""
+    return df if "indice_desempenho" in df else adicionar_indice_desempenho(df)
 
 
 def taxa_consolidada(df: pd.DataFrame) -> dict:
@@ -86,6 +117,7 @@ def _ultimo(serie: pd.Series):
 COLUNAS_SOMA_DIARIA = [
     "visualizacoes", "impressoes", "curtidas", "comentarios", "compartilhamentos",
     "salvos", "cliques_link", "engajamento",
+    "interacao_composta", "alcance_composto", "indice_desempenho",
 ]
 
 
@@ -100,17 +132,19 @@ def resumo_diario(df: pd.DataFrame) -> pd.DataFrame:
     - Seguidores: último valor do dia (a planilha atual não os traz: coluna toda NA).
     - Visualizações e impressões ficam em colunas separadas (nunca somados entre si).
     """
-    d = df.sort_values(["rede", "data", "linha_planilha"]).copy()
+    d = _com_indice(df).sort_values(["rede", "data", "linha_planilha"]).copy()
     base_taxa = d["engajamento"].notna() & (d["denominador_tipo"] == BASE_TAXA_CONSOLIDADA)
     d["taxa_num"] = d["engajamento"].where(base_taxa)
     d["taxa_den"] = d["denominador_valor"].where(base_taxa)
     d["tem_visualizacoes"] = d["visualizacoes"].notna() & d["eh_post"]
     d["tem_engajamento"] = d["engajamento"].notna() & d["eh_post"]
+    d["tem_indice"] = d["indice_desempenho"].notna() & d["eh_post"]
     g = d.groupby(["rede", "data"], sort=True)
     return pd.DataFrame({
         "posts": g["eh_post"].sum(),
         "posts_com_visualizacoes": g["tem_visualizacoes"].sum(),
         "posts_engajamento": g["tem_engajamento"].sum(),
+        "posts_indice": g["tem_indice"].sum(),
         "seguidores": g["seguidores"].agg(_ultimo),
         "seguidores_novos": g["seguidores_novos"].agg(_ultimo),
         **{c: g[c].sum(min_count=1) for c in COLUNAS_SOMA_DIARIA},
@@ -131,11 +165,12 @@ def agregado_conteudos(df: pd.DataFrame) -> pd.DataFrame:
 
     `taxa_consolidada` = Σ engajamento ÷ Σ visualizações (forma correta de agregar taxas);
     `taxa_engajamento_*` são estatísticas das taxas por publicação."""
+    df = _com_indice(df)
     posts = df[df["eh_post"]]
     registros = []
     for (tema, formato, rede), g in posts.groupby(["tema", "formato", "rede"], sort=True):
         reg = {"tema": tema, "formato": formato, "rede": rede, "n": int(len(g))}
-        for metrica in ("engajamento", "visualizacoes", "taxa_engajamento"):
+        for metrica in ("engajamento", "visualizacoes", "taxa_engajamento", "indice_desempenho"):
             s = g[metrica].dropna().astype(float)
             reg[f"{metrica}_n"] = int(len(s))
             reg[f"{metrica}_soma"] = float(s.sum()) if len(s) and metrica != "taxa_engajamento" else None

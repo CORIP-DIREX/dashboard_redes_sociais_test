@@ -1,5 +1,5 @@
 import type {
-  Dataset, DictEntry, FormatId, NetworkCoverage, NetworkKpi, PlatformId, Post, Profile, Theme,
+  Dataset, DictEntry, FormatId, IndexWeights, NetworkCoverage, NetworkKpi, PlatformId, Post, Profile, Theme,
 } from '../types';
 import { configurePlatforms, FORMAT_ID_BY_NAME, NO_THEME, PLATFORM_ID_BY_NAME } from './catalog';
 import { configureCalendar, dayOf } from '../domain/dates';
@@ -33,6 +33,7 @@ interface BenchmarkJson {
   alternativas?: Record<string, unknown>;
   kpi_por_rede: Record<string, NetworkKpi>;
   cobertura: Record<string, NetworkCoverage>;
+  indice_desempenho?: { pesos: IndexWeights; formula?: string };
 }
 interface PostRow {
   data: string; rede: string; perfil: string | null; link: string; formato: string | null; formato_nativo: string | null;
@@ -163,6 +164,7 @@ export class PipelineDataSource implements DataSource {
         coverage: bench.cobertura ?? {}, networkKpi: bench.kpi_por_rede ?? {},
         benchDays: bench.janela_dias || 90, benchAlternatives: [...new Set([...alts, bench.janela_dias || 90])].sort((a, b) => a - b),
         hasPaid: paidSeen, hasAudience: false,
+        indexWeights: bench.indice_desempenho?.pesos ?? null,
       },
       profiles, themes, posts, account: [], editorials: [], notes: parseNotes(annRaw), audience: [], generatedAt: manifest.gerado_em,
     };

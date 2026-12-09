@@ -117,5 +117,26 @@
     "unidade": "%",
     "denominador": "visualizações",
     "agregacao": "não se agrega (já é agregada)"
+  },
+  "interacao_composta": {
+    "definicao": "Componente de interação do Índice de Desempenho: compartilhamentos × 0,0875 + comentários × 0,125 + curtidas × 0,025. Pesa mais quem dá mais trabalho ao público (comentar > compartilhar > curtir).",
+    "fonte": "calculada (mesma fórmula da coluna 'Interação Composta' da planilha)",
+    "unidade": "pontos",
+    "denominador": null,
+    "agregacao": "soma; média e mediana por publicação. Parcela vazia conta como zero (como na planilha); NA só se as três faltarem."
+  },
+  "alcance_composto": {
+    "definicao": "Componente de alcance do Índice de Desempenho: visualizações ('Mtrc - Alcance') × 0,0125.",
+    "fonte": "calculada (mesma fórmula da coluna 'Alcance Composto' da planilha)",
+    "unidade": "pontos",
+    "denominador": null,
+    "agregacao": "soma; média e mediana por publicação. NA quando a rede não traz visualizações."
+  },
+  "indice_desempenho": {
+    "definicao": "Índice de Desempenho = Interação Composta + Alcance Composto (coluna 'Repercussão Composta' da planilha). Resume num só número o volume ponderado de interações e visualizações de cada publicação.",
+    "fonte": "calculada (mesma fórmula da coluna 'Repercussão Composta' da planilha)",
+    "unidade": "pontos",
+    "denominador": null,
+    "agregacao": "soma por rede/período; média e mediana por publicação. Redes sem visualizações (ex.: Bluesky) só somam a parte de interação: compare redes com cuidado."
   }
 }

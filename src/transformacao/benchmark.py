@@ -13,7 +13,9 @@
 """
 import pandas as pd
 
-METRICAS = ["engajamento", "taxa_engajamento", "visualizacoes"]
+METRICAS = ["engajamento", "taxa_engajamento", "visualizacoes", "indice_desempenho"]
+# por formato fica sem o índice para manter benchmark.json abaixo do alvo de 200 KB
+METRICAS_POR_FORMATO = ["engajamento", "taxa_engajamento", "visualizacoes"]
 N_MINIMO = 5
 
 
@@ -43,10 +45,10 @@ def _estatisticas(serie: pd.Series) -> dict:
     }
 
 
-def _bloco_metricas(j: pd.DataFrame, a: pd.DataFrame) -> dict:
+def _bloco_metricas(j: pd.DataFrame, a: pd.DataFrame, metricas: list[str] = METRICAS) -> dict:
     """Estatísticas da janela (j) e do avaliado (a) por métrica, com o sinal."""
     saida = {}
-    for m in METRICAS:
+    for m in (m for m in metricas if m in j):
         ej, ea = _estatisticas(j[m]), _estatisticas(a[m])
         sinal = "amostra insuficiente" if ej["n"] < N_MINIMO else _classificar(ea["mediana"], ej["q1"], ej["q3"])
         saida[m] = {"janela": ej, "avaliado": ea, "sinal": sinal}
@@ -79,7 +81,7 @@ def calcular_benchmark(df: pd.DataFrame, janela_dias: int, periodo_dias: int) ->
         }
         if "formato" in posts:
             bloco["por_formato"] = {
-                f: {**_bloco_metricas(j[j["formato"] == f], a[a["formato"] == f]),
+                f: {**_bloco_metricas(j[j["formato"] == f], a[a["formato"] == f], METRICAS_POR_FORMATO),
                     "publicacoes": {"janela": int((j["formato"] == f).sum()),
                                     "avaliado": int((a_all["formato"] == f).sum())}}
                 for f in sorted(set(j["formato"]) | set(a_all["formato"]))

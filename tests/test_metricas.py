@@ -59,3 +59,32 @@ def test_agregado_traz_n_inclusive_grupo_de_um_post(bruto):
     assert (ag["n"] >= 1).all()
     linha = ag[(ag["rede"] == "Bluesky")].iloc[0]
     assert linha["n"] == 1 and linha["engajamento_n"] == 0 and pd.isna(linha["engajamento_mediana"])
+
+
+# ----------------------------------------------------------------------------- Índice de Desempenho
+def _indice(linhas):
+    from src.transformacao.metricas import adicionar_indice_desempenho
+    cols = ["compartilhamentos", "comentarios", "curtidas", "visualizacoes"]
+    df = pd.DataFrame(linhas, columns=cols).astype("Float64")
+    return adicionar_indice_desempenho(df)
+
+
+def test_indice_reproduz_formula_da_planilha():
+    # 1 compartilhamento, 0 comentário, 1,5 curtida... : usa valores redondos da fórmula AV/AW/AX
+    df = _indice([[2, 4, 10, 1000]])
+    r = df.iloc[0]
+    assert abs(r["interacao_composta"] - (2 * 0.0875 + 4 * 0.125 + 10 * 0.025)) < 1e-9  # 0,925
+    assert abs(r["alcance_composto"] - 12.5) < 1e-9
+    assert abs(r["indice_desempenho"] - 13.425) < 1e-9
+    assert bool(r["indice_completo"])
+
+
+def test_indice_parcela_vazia_conta_zero_como_na_planilha():
+    df = _indice([[None, None, 5, None], [None, None, None, 800], [None, None, None, None]])
+    so_curtidas, so_views, nada = df.iloc[0], df.iloc[1], df.iloc[2]
+    assert abs(so_curtidas["indice_desempenho"] - 0.125) < 1e-9
+    assert pd.isna(so_curtidas["alcance_composto"])
+    assert abs(so_views["indice_desempenho"] - 10.0) < 1e-9
+    assert pd.isna(so_views["interacao_composta"])
+    assert pd.isna(nada["indice_desempenho"])  # sem nenhuma métrica: NA, nunca 0
+    assert not df["indice_completo"].any()

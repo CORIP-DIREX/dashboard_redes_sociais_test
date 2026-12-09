@@ -55,3 +55,16 @@ JANELAS_BENCHMARK_ALTERNATIVAS = (30, 60, 180)  # além de JANELA_BENCHMARK_DIAS
 IDADE_MINIMA_METRICA_DIAS = 7  # post mais novo que isso tem métrica ainda em formação (fora do benchmark)
 LIMIAR_COBERTURA_DISPONIVEL = 0.95  # ≥95% das linhas com dado = "disponível"; entre 0 e isso = "parcial"
 DESCRICAO_MAX_CARACTERES = 140  # mantém as partições mensais < 1 MB
+
+# Índice de Desempenho (= "Repercussão Composta" da planilha, colunas AV/AW/AX do Consolidado):
+#   Interação Composta = compartilhamentos × 0,0875 + comentários × 0,125 + curtidas × 0,025
+#   Alcance Composto   = visualizações ('Mtrc - Alcance') × 0,0125
+#   Índice             = Interação Composta + Alcance Composto
+# Como na planilha, parcela vazia conta como zero; sem nenhuma das quatro métricas -> NA.
+# O front recebe estes pesos em benchmark.json (`indice_desempenho.pesos`) e não os repete.
+PESOS_INDICE = {
+    "compartilhamentos": 0.0875,
+    "comentarios": 0.125,
+    "curtidas": 0.025,
+    "visualizacoes": 0.0125,
+}

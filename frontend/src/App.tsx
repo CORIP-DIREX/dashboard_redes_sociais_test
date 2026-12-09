@@ -7,6 +7,7 @@ import { StickyFilters } from './components/StickyFilters';
 import { Overview } from './tabs/Overview';
 import { Evolution } from './tabs/Evolution';
 import { Contents } from './tabs/Contents';
+import { Performance } from './tabs/Performance';
 import { Audience, AudienceUnavailable } from './tabs/Audience';
 import './styles/global.css';
 
@@ -26,6 +27,7 @@ function Shell() {
             {state.tab === 'visao' && <Overview />}
             {state.tab === 'evolucao' && <Evolution />}
             {state.tab === 'conteudos' && <Contents />}
+            {state.tab === 'indice' && <Performance />}
             {state.tab === 'publico' && (ds.meta.hasAudience ? <Audience /> : <AudienceUnavailable />)}
           </div>
         </div>

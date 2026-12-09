@@ -12,6 +12,7 @@ from src.transformacao.cobertura import (
 )
 from src.transformacao.limpeza import limpar
 from src.transformacao.metricas import (
+    adicionar_indice_desempenho,
     adicionar_metricas,
     agregado_conteudos,
     resumo_diario,
@@ -42,6 +43,7 @@ def transformar_dados(bruto, qualitativo: dict | None = None) -> dict:
     df = df[df["data"] >= pd.Timestamp(config.DATA_INICIO_DADOS)].copy()
     print(f"Corte de dados: {antes - len(df)} linha(s) anteriores a {config.DATA_INICIO_DADOS} descartadas; {len(df)} mantidas.")
     df = adicionar_metricas(df)
+    df = adicionar_indice_desempenho(df)
     df, avisos_taxa = _validar_taxas(df)
     avisos += avisos_taxa
     for aviso in avisos:
@@ -60,6 +62,13 @@ def transformar_dados(bruto, qualitativo: dict | None = None) -> dict:
     )
     benchmark["kpi_por_rede"] = kpis
     benchmark["cobertura"] = cobertura
+    benchmark["indice_desempenho"] = {
+        "pesos": config.PESOS_INDICE,
+        "formula": "Índice = Interação Composta + Alcance Composto; "
+                   "Interação Composta = compartilhamentos×0,0875 + comentários×0,125 + curtidas×0,025; "
+                   "Alcance Composto = visualizações×0,0125. Parcela vazia conta como zero (como na planilha).",
+        "origem": "Colunas 'Interação Composta', 'Alcance Composto' e 'Repercussão Composta' da aba Consolidado.",
+    }
 
     relatorio = {
         "linhas_lidas": rel_limpeza["linhas_entrada"],
@@ -69,6 +78,9 @@ def transformar_dados(bruto, qualitativo: dict | None = None) -> dict:
         "reconciliacao_planilha": reconciliar_com_planilha(df),
         "avisos": avisos,
     }
+    rec_indice = {r: v["indice_iguais_pct"] for r, v in relatorio["reconciliacao_planilha"].items() if "indice_iguais_pct" in v}
+    if rec_indice:
+        print(f"Índice de Desempenho igual à planilha (±0,01), % dos posts por rede: {rec_indice}")
     print(f"Linhas lidas: {relatorio['linhas_lidas']} | processadas: {relatorio['linhas_processadas']}")
     return {
         "base": df,

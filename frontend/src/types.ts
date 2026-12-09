@@ -154,6 +154,14 @@ export interface NetworkKpi {
   motivo: string | null;
 }
 
+/** Pesos do Índice de Desempenho (benchmark.json › indice_desempenho.pesos; fonte: src/config.py). */
+export interface IndexWeights {
+  compartilhamentos: number;
+  comentarios: number;
+  curtidas: number;
+  visualizacoes: number;
+}
+
 /** Metadados vindos do pipeline (manifest + benchmark + dicionário). */
 export interface DatasetMeta {
   source: 'pipeline';
@@ -169,6 +177,8 @@ export interface DatasetMeta {
   benchAlternatives: number[];
   hasPaid: boolean;
   hasAudience: boolean;
+  /** null = pipeline antigo, sem o Índice de Desempenho */
+  indexWeights: IndexWeights | null;
 }
 
 export interface Dataset {

@@ -21,6 +21,7 @@ export const TABS: { id: TabId; label: string; sub: string }[] = [
   { id: 'visao', label: 'Visão geral', sub: 'Resultados consolidados e comparação entre redes' },
   { id: 'evolucao', label: 'Evolução e redes', sub: 'Séries históricas, KPIs por rede e picos' },
   { id: 'conteudos', label: 'Classificação', sub: 'Tipo, subtipo, tema, formato e publicações' },
+  { id: 'indice', label: 'Índice de Desempenho', sub: 'Interação e alcance compostos num só número' },
   { id: 'publico', label: 'Público', sub: 'Perfil demográfico e comportamento' },
 ];
 

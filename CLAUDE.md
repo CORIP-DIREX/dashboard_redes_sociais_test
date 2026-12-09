@@ -2,7 +2,7 @@
 
 Pipeline Prefect que lê a planilha **Consolidado Redes Sociais - Simplificado** (Google Sheets, ~80 mil linhas), limpa, transforma, agrega e publica JSONs via `git push`. O dashboard estático em `docs/` (GitHub Pages, branch `main`, pasta `/docs`) consome esses JSONs; o código-fonte do front fica em `frontend/` (React + TypeScript + Vite) e o build é gravado em `docs/`. Não há banco nem backend: os JSONs versionados são a fonte do site.
 
-Escopo funcional: ver a proposta "Dashboard integrado de redes sociais" (nov/2026). Redes: Instagram, Facebook, TikTok, X, Threads, Bluesky, LinkedIn (+ YouTube/Shorts, que aparecem na planilha). Abas do dashboard: Visão geral, Evolução e redes, Classificação (antes "Conteúdos"; id interno `conteudos`), Público.
+Escopo funcional: ver a proposta "Dashboard integrado de redes sociais" (nov/2026). Redes: Instagram, Facebook, TikTok, X, Threads, Bluesky, LinkedIn (+ YouTube/Shorts, que aparecem na planilha). Abas do dashboard: Visão geral, Evolução e redes, Classificação (antes "Conteúdos"; id interno `conteudos`), Índice de Desempenho (id `indice`), Público.
 
 ## Fluxo
 
@@ -42,6 +42,7 @@ Armadilhas já observadas (validar sempre com amostra real):
 - Seguidores somados são vínculos, não pessoas. Alcance somado entre redes não é audiência única. Não misturar alcance, visualizações e impressões num total sem identificação.
 - **KPI principal** (`config/redes.py`): engajamento em todas as redes (decisão da equipe em nov/2026, no lugar dos KPIs por rede da proposta). Rede sem engajamento na planilha usa substituto sinalizado (alcance → impressões → visualizações).
 - **Benchmark interno**: janela móvel de 90 dias (ajustável), mediana e quartis, **excluindo** o período avaliado; para posts, comparar em idade equivalente. Sinalizar abaixo/dentro/acima do padrão. Em volumes, expor também média/mediana por publicação.
+- **Índice de Desempenho** (= coluna `Repercussão Composta` da planilha) = Interação Composta (compartilhamentos×0,0875 + comentários×0,125 + curtidas×0,025) + Alcance Composto (visualizações×0,0125). Pesos em `PESOS_INDICE` (`src/config.py`), publicados em `benchmark.json › indice_desempenho.pesos`; o front calcula o índice por post com esses pesos (as partições não ganham colunas, para ficar < 1 MB). Exceção consciente à regra do NA: como na planilha, parcela vazia conta como zero; só é NA sem nenhuma das quatro métricas. A carga confere contra a coluna da planilha (`indice_planilha`).
 - Contextualizar amostras pequenas por grupo (tema, formato, célula da matriz): barras esmaecidas, célula "—" e o número de publicações na dica ao passar o mouse e nas exportações. Não escrever `n=x` nos gráficos (decisão da equipe).
 - Coincidência temporal entre pico e acontecimento é hipótese, não causalidade (texto do front).
 - Público: não inferir demografia de um conteúdo a partir da demografia do perfil. A planilha atual não traz dados demográficos; a aba Público depende de nova fonte (etapa 3).

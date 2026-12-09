@@ -230,10 +230,9 @@ function Anatomy({ cur, ref_, nets }: { cur: Scored[]; ref_: Scored[]; nets: Pla
             }))} /></div></Well>
         </Panel>
         <Panel title="Mix da Interação Composta" sub="Participação de compartilhamentos, comentários e curtidas (já com os pesos) na interação de cada rede, em % da Interação Composta." tools={<><PngButton target={boxB} name="indice-mix-interacao" /><ExportButtons table={exportB} /></>}>
-          <Well><div ref={boxB}><StackedBars aria="Mix da Interação Composta por rede" labelW={120}
-            rows={mix.map((d) => ({ key: d.p as string, label: d.name, segs: INTERACTION_KEYS.map((k) => ({ label: PART_LABEL[k], value: (d.s.parts[k] / d.inter) * 100, color: PART_COLORS[k] })) }))} /></div></Well>
+          <Well><div ref={boxB}><StackedBars aria="Mix da Interação Composta por rede" labelW={120} noteW={90} noteHead="% do índice em visualizações"
+            rows={mix.map((d) => ({ key: d.p as string, label: d.name, note: d.s.parts.views > 0 ? fmtPct(d.viewsShare, 1) : ND, segs: INTERACTION_KEYS.map((k) => ({ label: PART_LABEL[k], value: (d.s.parts[k] / d.inter) * 100, color: PART_COLORS[k] })) }))} /></div></Well>
           <SwatchLegend items={INTERACTION_KEYS.map((k) => ({ label: PART_LABEL[k], color: PART_COLORS[k] }))} />
-          <p className="small muted" style={{ marginTop: 6 }}>Peso das visualizações no índice total: {data.filter((d) => d.hasViews).map((d) => `${d.name} ${fmtPct(d.viewsShare, 0)}`).join(' · ') || ND}.</p>
         </Panel>
       </div>
     </Section>

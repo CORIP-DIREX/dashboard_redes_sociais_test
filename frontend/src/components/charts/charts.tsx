@@ -241,20 +241,22 @@ export function Columns({ rows, aria, height = 220, color = '#134e5e', maxW = 70
 
 /* ------------------------------------------------------------------ EMPILHADOS 100% */
 export interface StackSeg { label: string; value: number; color: string }
-export function StackedBars({ rows, aria, labelW = 120, rowH = 34 }: { rows: { key: string; label: string; segs: StackSeg[] }[]; aria: string; labelW?: number; rowH?: number }) {
+export function StackedBars({ rows, aria, labelW = 120, rowH = 34, noteW = 0, noteHead }: { rows: { key: string; label: string; segs: StackSeg[]; note?: string }[]; aria: string; labelW?: number; rowH?: number; noteW?: number; noteHead?: string }) {
   const [ref, W] = useWidth();
-  const lw = Math.min(labelW, W * 0.3), H = rows.length * rowH + 2;
+  const lw = Math.min(labelW, W * 0.3), H = rows.length * rowH + 2 + (noteHead ? 18 : 0), top = noteHead ? 18 : 0, bw = W - lw - 4 - noteW;
   return (
     <div className="chart" ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label={aria} style={{ display: 'block' }}>
+        {noteHead && <T x={W - 2} y={12} anchor="end" size={11} weight={700} fill="#4f6b70">{noteHead}</T>}
         {rows.map((r, i) => {
           const tot = r.segs.reduce((s, g) => s + g.value, 0) || 1;
           let x = lw;
           return (
-            <g key={r.key}>
+            <g key={r.key} transform={`translate(0 ${top})`}>
               <T x={lw - 8} y={i * rowH + rowH / 2 + 3} anchor="end" fill="#2f5258" size={12.5}>{r.label}</T>
+              {r.note && <T x={W - 2} y={i * rowH + rowH / 2 + 3} anchor="end" size={12} weight={800} fill="#07333a">{r.note}</T>}
               {r.segs.map((g) => {
-                const w = ((W - lw - 4) * g.value) / tot; const x0 = x; x += w;
+                const w = (bw * g.value) / tot; const x0 = x; x += w;
                 return (
                   <g key={g.label}><rect x={x0} y={i * rowH + 5} width={Math.max(0, w - 1)} height={rowH - 12} fill={g.color}><title>{`${r.label} · ${g.label}: ${g.value.toFixed(1).replace('.', ',')}%`}</title></rect>
                     {w > 34 && <T x={x0 + w / 2} y={i * rowH + rowH / 2 + 3} anchor="middle" size={11} weight={700} fill={isDark(g.color) ? '#fff' : '#07333a'}>{Math.round(g.value)}%</T>}</g>

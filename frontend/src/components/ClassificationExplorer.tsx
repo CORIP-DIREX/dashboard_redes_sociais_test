@@ -131,8 +131,8 @@ function OutlierScatter({ points, trends, focus, onOpen }: { points: ScatterPoin
   const ticks = (n: number) => Array.from({ length: n + 1 }, (_, i) => (i === 0 ? 0 : 10 ** i));
   const nets = [...new Set(pts.map((q) => q.post.platform))] as PlatformId[];
   // quem estourou por último, para ficar por cima
-  const ordered = [...pts].sort((a, b) => Number(a.outlier) - Number(b.outlier));
-  const tip = (q: ScatterPoint) => `${q.post.title} — ${PLATFORM_BY_ID[q.post.platform].name}: engajamento ${fmtInt(q.engagement)} · base ${fmtCompact(q.base as number)}${q.outlier ? ' · outlier' : ''}`;
+  const ordered = [...pts].sort((a, b) => Number(a.outlier || a.low) - Number(b.outlier || b.low));
+  const tip = (q: ScatterPoint) => `${q.post.title} — ${PLATFORM_BY_ID[q.post.platform].name}: engajamento ${fmtInt(q.engagement)} · base ${fmtCompact(q.base as number)}${q.outlier ? ' · outlier (acima)' : q.low ? ' · outlier negativo (abaixo)' : ''}`;
   return (
     <div className="chart" ref={ref}>
       {!pts.length ? <Empty>Nenhuma publicação desta rede tem visualizações ou impressões; sem base, não há dispersão para desenhar (quem estourou continua marcado, pois a regra usa só o engajamento).</Empty> : <>
@@ -151,8 +151,8 @@ function OutlierScatter({ points, trends, focus, onOpen }: { points: ScatterPoin
           const c = PLATFORM_BY_ID[q.post.platform].color;
           const dim = focus && !focus(q.post);
           return (
-            <circle key={q.post.id} className="dot" cx={px(q.base as number)} cy={py(q.engagement)} r={q.outlier ? 5.5 : 4}
-              fill={q.outlier ? '#fff' : c} fillOpacity={q.outlier ? 1 : 0.55} stroke={q.outlier ? '#c3423b' : c} strokeWidth={q.outlier ? 2.2 : 1}
+            <circle key={q.post.id} className="dot" cx={px(q.base as number)} cy={py(q.engagement)} r={q.outlier || q.low ? 5.5 : 4}
+              fill={q.outlier || q.low ? '#fff' : c} fillOpacity={q.outlier || q.low ? 1 : 0.55} stroke={q.outlier ? '#c3423b' : q.low ? '#1b4b78' : c} strokeWidth={q.outlier || q.low ? 2.2 : 1}
               opacity={dim ? 0.15 : 1} aria-label={tip(q)} onClick={() => onOpen(q.post)} />
           );
         })}
@@ -164,7 +164,8 @@ function OutlierScatter({ points, trends, focus, onOpen }: { points: ScatterPoin
       </svg>
       <div className="legend-scale" style={{ flexWrap: 'wrap' }}>
         {nets.map((n) => <span key={n} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ background: PLATFORM_BY_ID[n].color, borderRadius: '50%' }} />{PLATFORM_BY_ID[n].name}</span>)}
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ background: '#fff', border: '2px solid #c3423b', borderRadius: '50%' }} />outliers</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ background: '#fff', border: '2px solid #c3423b', borderRadius: '50%' }} />outliers (acima)</span>
+        {pts.some((q) => q.low) && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ background: '#fff', border: '2px solid #1b4b78', borderRadius: '50%' }} />outliers negativos</span>}
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><i style={{ width: 18, height: 0, borderTop: '2px dashed #48696f', borderRadius: 0 }} />tendência da rede</span>
       </div>
       </>}
@@ -183,7 +184,7 @@ function OutlierDetail({ points, trends, focus, title }: { points: ScatterPoint[
     <>
       <div className="well class-effort">
         <div className="flex" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
-          <h3 style={{ margin: 0 }}>Dispersão das publicações · {title}<Info>Cada bolinha é uma publicação: base da taxa no eixo horizontal e engajamento no vertical, em escala logarítmica. Estourou a publicação cujo engajamento está mais de 3 desvios padrão acima da média da própria rede (Z-score), considerando o período e os filtros escolhidos; redes com menos de 8 publicações não são avaliadas. A base não entra nessa regra. A linha tracejada é a tendência de cada rede (mínimos quadrados em escala log, sem as publicações que estouraram). Publicações sem base não aparecem no gráfico. Clique numa bolinha para abrir a publicação.</Info></h3>
+          <h3 style={{ margin: 0 }}>Dispersão das publicações · {title}<Info>Cada bolinha é uma publicação: base da taxa no eixo horizontal e engajamento no vertical, em escala logarítmica. Estourou a publicação cujo engajamento está mais de 3 desvios padrão acima da média da própria rede (Z-score), considerando o período e os filtros escolhidos; redes com menos de 8 publicações não são avaliadas. A base não entra nessa regra. A linha tracejada é a tendência de cada rede (mínimos quadrados em escala log, sem as publicações que estouraram). Em azul, os outliers negativos: publicações com engajamento muito abaixo do padrão da rede (Z-score do log do engajamento abaixo de −2; o lado de baixo usa a escala log porque o engajamento bruto nunca fica tão abaixo da média). Publicações sem base não aparecem no gráfico. Clique numa bolinha para abrir a publicação.</Info></h3>
           <Select label="Rede da dispersão" value={sel} options={[{ id: 'all', label: 'Todas as redes' }, ...nets.map((n) => ({ id: n as string, label: PLATFORM_BY_ID[n].name }))]} onChange={(v) => setNet(v as never)} />
         </div>
         <OutlierScatter points={shown} trends={trends} focus={focus} onOpen={setOpenPost} />
@@ -261,6 +262,7 @@ export function ClassificationExplorer({ posts: all, minN, pick, onPick }: Props
   const levelPoints = useMemo(() => (type ? points.filter((q) => typeOf(q.post) === type) : points), [points, type]);
   const focus = sub ? (p: Post) => matchesPick(p, { type, sub: sub.key }, sub.members) : null;
   const levelOutliers = levelPoints.filter((q) => q.outlier).length;
+  const levelLow = levelPoints.filter((q) => q.low).length;
   const trends = useMemo(() => networkTrends(points), [points]);
 
   const table = (): Table => ({
@@ -282,7 +284,7 @@ export function ClassificationExplorer({ posts: all, minN, pick, onPick }: Props
               <EffortReturn groups={groups} minN={minN} picked={picked} onPick={(g) => { reveal.current = true; choose(g); }} />
               {!showOutliers && outlierIds.size > 0 && <p className="small muted" style={{ marginTop: 8 }}>{fmtInt(outlierIds.size)} {outlierIds.size === 1 ? 'outlier normalizado' : 'outliers normalizados'}: no mapa e no esforço × retorno, o engajamento deles foi trocado pela mediana da sua rede. O detalhamento mostra os valores reais.</p>}
               <button type="button" className="scatter-toggle" aria-expanded={showScatter} onClick={() => setShowScatter((v) => !v)}>
-                <span className="fc-chev" aria-hidden>{showScatter ? '▴' : '▾'}</span> {showScatter ? 'Ocultar' : 'Ver'} a dispersão das publicações{levelOutliers > 0 ? ` · ${fmtInt(levelOutliers)} ${levelOutliers === 1 ? 'outlier' : 'outliers'}` : ''}
+                <span className="fc-chev" aria-hidden>{showScatter ? '▴' : '▾'}</span> {showScatter ? 'Ocultar' : 'Ver'} a dispersão das publicações{levelOutliers > 0 ? ` · ${fmtInt(levelOutliers)} ${levelOutliers === 1 ? 'outlier' : 'outliers'}` : ''}{levelLow > 0 ? ` · ${fmtInt(levelLow)} ${levelLow === 1 ? 'outlier negativo' : 'outliers negativos'}` : ''}
               </button>
             </div>
             {type && <div ref={detailRef}><TopPosts posts={detail} title={sub ? `${type} › ${sub.label}` : type} showSub={!sub || sub.key === OTHERS} /></div>}

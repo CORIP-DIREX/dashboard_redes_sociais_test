@@ -58,10 +58,7 @@ function PerformanceBody({ w, range }: { w: IndexWeights; range: Range }) {
       <Headline S={S} P={P} cur={cur} ref_={ref} conc={conc} benchDays={benchDays} />
       <Insights cur={cur} S={S} conc={conc} meds={meds} qmeds={qmeds} />
       <Evolution cur={cur} range={range} nets={nets} meds={meds} />
-      <div className="grid g2">
-        <Anatomy cur={cur} nets={nets} />
-        <Concentration conc={conc} cur={cur} nets={nets} />
-      </div>
+      <Anatomy cur={cur} nets={nets} />
       <QuadrantSection cur={cur} qmeds={qmeds} nets={nets} onPost={setOpenPost} />
       <Thermometer cur={cur} ref_={ref} nets={nets} benchDays={benchDays} />
       <MatrixSection cur={cur} nets={nets} />
@@ -121,7 +118,7 @@ function Headline({ S, P, cur, ref_, conc, benchDays }: { S: ReturnType<typeof s
   const b = benchIndex(cur, ref_);
   return (
     <Section title="Resumo do período" sub="Variação frente ao período anterior de mesma duração. O benchmark compara a mediana do período com a faixa Q1–Q3 das publicações dos dias anteriores ao período (exclui o próprio período).">
-      <div className="grid g4">
+      <div className="grid g4 idx-kpis">
         <Card hero label="Índice médio por publicação" value={`${fmtIdx(S.mean)} pts`} delta={{ v: variation(S.mean, P.mean) }} foot={<span>{fmtInt(S.n)} publicações com índice</span>} hint="Média do índice das publicações do período (pontos)" />
         <Card label="Índice mediano por publicação" value={`${fmtIdx(S.median)} pts`} delta={{ v: variation(S.median, P.median) }}
           foot={b.status === 'insuficiente' ? <span>Benchmark: histórico insuficiente</span> : <><span>Benchmark ({benchDays} d): <b>{fmtIdx(b.refMedian)}</b></span><BenchPill b={b} /></>} hint="A publicação típica: metade fica acima, metade abaixo" />
@@ -166,11 +163,12 @@ function Insights({ cur, S, conc, meds, qmeds }: { cur: Scored[]; S: ReturnType<
 type EvoStat = 'mediana' | 'total' | 'relativo';
 function Evolution({ cur, range, nets, meds }: { cur: Scored[]; range: Range; nets: PlatformId[]; meds: Map<PlatformId, number> }) {
   const [g, setG] = useState<Granularity>(range.end - range.start > 120 ? 'mes' : 'semana');
-  const [stat, setStat] = useState<EvoStat>('relativo');
+  const [stat, setStat] = useState<EvoStat>('total');
+  const [net, setNet] = useState<'all' | PlatformId>('all');
   const [off, setOff] = useState<string[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const buckets = useMemo(() => makeBuckets(range, g), [range, g]);
-  const series = useMemo(() => nets.map((p) => {
+  const series = useMemo(() => nets.filter((p) => net === 'all' || p === net).map((p) => {
     const ps = cur.filter((s) => s.p.platform === p);
     const values = buckets.map((b) => {
       const xs = ps.filter((s) => s.p.day >= b.start && s.p.day <= b.end);
@@ -181,7 +179,7 @@ function Evolution({ cur, range, nets, meds }: { cur: Scored[]; range: Range; ne
     });
     const P = PLATFORM_BY_ID[p];
     return { id: p, label: P.name, color: P.color, dash: P.dash, values };
-  }), [cur, nets, buckets, stat, meds]);
+  }), [cur, nets, net, buckets, stat, meds]);
   const shown = series.filter((s) => !off.includes(s.id));
   const fmt = stat === 'relativo' ? (v: number) => fmtX(v) : (v: number) => fmtIdx(v);
   const exportT = (): Table => ({ name: 'indice-evolucao', headers: ['Período', ...series.map((s) => `${s.label} — ${stat === 'total' ? 'índice total' : stat === 'relativo' ? 'mediana relativa (× mediana da rede no período)' : 'índice mediano por publicação'}`)], rows: buckets.map((b, i) => [b.label, ...series.map((s) => s.values[i])]) });
@@ -189,7 +187,8 @@ function Evolution({ cur, range, nets, meds }: { cur: Scored[]; range: Range; ne
     <Section title="Evolução do índice" sub="Por rede, na granularidade escolhida. 'Relativo' divide cada publicação pela mediana da sua rede no período: 1× é o típico da rede, o que permite comparar redes de escalas diferentes.">
       <Panel title={stat === 'total' ? 'Índice total (pontos)' : stat === 'relativo' ? 'Índice relativo à mediana da rede (×)' : 'Índice mediano por publicação (pontos)'} tools={<><PngButton target={box} name="indice-evolucao" /><ExportButtons table={exportT} /></>}>
         <div className="f-row" style={{ marginBottom: 10 }}>
-          <div className="f-group"><span className="f-label">Medida</span><Segmented value={stat} label="Medida" options={[{ id: 'relativo', label: 'Relativo à rede' }, { id: 'mediana', label: 'Mediana' }, { id: 'total', label: 'Total' }]} onChange={setStat} /></div>
+          <div className="f-group"><span className="f-label">Medida</span><Segmented value={stat} label="Medida" options={[{ id: 'total', label: 'Total' }, { id: 'mediana', label: 'Mediana' }, { id: 'relativo', label: 'Relativo à rede' }]} onChange={setStat} /></div>
+          <div className="f-group"><span className="f-label">Rede</span><Select label="Rede da evolução" value={net} options={[{ id: 'all', label: 'Todas as redes' }, ...nets.map((p) => ({ id: p as string, label: PLATFORM_BY_ID[p].name }))]} onChange={(v) => setNet(v as 'all' | PlatformId)} /></div>
           <div className="f-group"><span className="f-label">Granularidade</span><Segmented value={g} label="Granularidade" options={[{ id: 'semana', label: 'Semana' }, { id: 'mes', label: 'Mês' }]} onChange={setG} /></div>
         </div>
         <Well><div ref={box}><LineChart labels={buckets.map((b) => b.label)} series={shown} fmt={fmt} height={280} aria="Evolução do Índice de Desempenho por rede" /></div></Well>
@@ -213,40 +212,6 @@ function Anatomy({ cur, nets }: { cur: Scored[]; nets: PlatformId[] }) {
       <Well><div ref={box}><StackedBars rows={rows} aria="Composição do índice por rede" labelW={120} /></div></Well>
       <SwatchLegend items={(['views', 'shares', 'comments', 'likes'] as const).map((k) => ({ label: PART_LABEL[k], color: PART_COLORS[k] }))} />
     </Panel>
-  );
-}
-
-/* ---------------------------------------------------------------- concentração (Pareto) */
-function Concentration({ conc, cur, nets }: { conc: ReturnType<typeof concentration>; cur: Scored[]; nets: PlatformId[] }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [net, setNet] = useState<'all' | PlatformId>('all');
-  const c = useMemo(() => (net === 'all' ? conc : concentration(cur.filter((s) => s.p.platform === net))), [net, conc, cur]);
-  return (
-    <Panel title="Concentração do índice" sub="Publicações ordenadas do maior para o menor índice: a curva mostra quanto do índice total os X% melhores acumulam. Quanto mais a curva se afasta da diagonal, mais o resultado depende de poucos sucessos." tools={<><Select label="Rede" value={net} options={[{ id: 'all', label: 'Todas as redes' }, ...nets.map((p) => ({ id: p as string, label: PLATFORM_BY_ID[p].name }))]} onChange={(v) => setNet(v as never)} /><PngButton target={box} name="indice-concentracao" /></>}>
-      <Well><div ref={box}><ParetoChart curve={c.curve} marks={[1, 10, 20, 50].map((p) => [p, c.top(p)] as [number, number | null])} /></div></Well>
-    </Panel>
-  );
-}
-
-function ParetoChart({ curve, marks }: { curve: [number, number][]; marks: [number, number | null][] }) {
-  const [ref, W] = useWidth();
-  const H = 262, L = 46, R = 14, T = 12, B = 34;
-  const x = (v: number) => L + ((W - L - R) * v) / 100, y = (v: number) => T + (H - T - B) * (1 - v / 100);
-  const d = curve.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)},${y(b).toFixed(1)}`).join('');
-  return (
-    <div className="chart" ref={ref}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} role="img" aria-label="Curva de concentração do índice" style={{ display: 'block' }}>
-        {[0, 25, 50, 75, 100].map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#b5c9cc" strokeDasharray="3 4" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="#4f6b70">{t}%</text><text x={x(t)} y={H - 16} textAnchor="middle" fontSize={12} fill="#4f6b70">{t}%</text></g>)}
-        <text x={(L + W - R) / 2} y={H - 2} textAnchor="middle" fontSize={12} fontWeight={700} fill="#4f6b70">% das publicações (das melhores para as piores)</text>
-        <line x1={x(0)} y1={y(0)} x2={x(100)} y2={y(100)} stroke="#8fa6aa" strokeDasharray="5 4" />
-        {curve.length > 1 && <path d={`${d}L${x(100)},${y(0)}L${x(0)},${y(0)}Z`} fill="#36c7a6" fillOpacity={0.15} />}
-        <path d={d} fill="none" stroke="#134e5e" strokeWidth={2.6} />
-        {marks.filter((m): m is [number, number] => m[1] !== null).map(([p, v]) => (
-          <g key={p}><circle cx={x(p)} cy={y(v)} r={5} fill="#f5a623" stroke="#07333a" strokeWidth={1.5} />
-            <text x={x(p) + 8} y={y(v) + (p === 1 ? 14 : 4)} fontSize={12} fontWeight={800} fill="#07333a">{`${p}% → ${Math.round(v)}%`}</text></g>
-        ))}
-      </svg>
-    </div>
   );
 }
 
@@ -373,15 +338,14 @@ function MatrixSection({ cur, nets }: { cur: Scored[]; nets: PlatformId[] }) {
 
 /* ---------------------------------------------------------------- ranking */
 function Ranking({ cur, meds, qmeds, onPost, themeName }: { cur: Scored[]; meds: Map<PlatformId, number>; qmeds: ReturnType<typeof quadrantMedians>; onPost: (p: Scored['p']) => void; themeName: (id: string) => string }) {
-  const [order, setOrder] = useState<'abs' | 'rel'>('rel');
   const [quad, setQuad] = useState<'all' | Quadrant>('all');
   const [search, setSearch] = useState('');
   const rows = useMemo(() => {
     let r = cur;
     if (quad !== 'all') r = r.filter((s) => quadrantOf(s, qmeds) === quad);
     if (search.trim()) { const q = search.toLowerCase(); r = r.filter((s) => s.p.caption.toLowerCase().includes(q) || s.p.title.toLowerCase().includes(q) || s.p.url.toLowerCase().includes(q)); }
-    return [...r].sort((a, b) => (order === 'rel' ? (relative(b, meds) ?? -1) - (relative(a, meds) ?? -1) : b.x.index - a.x.index));
-  }, [cur, quad, search, order, meds, qmeds]);
+    return [...r].sort((a, b) => b.x.index - a.x.index);
+  }, [cur, quad, search, qmeds]);
   const qinfo = Object.fromEntries(QUADRANTS.map((q) => [q.id, q]));
   const cols: Col<Scored>[] = [
     { id: 't', label: 'Publicação', render: (s) => <span><b>{s.p.title}</b><br /><small className="muted">{FORMAT_BY_ID[s.p.format].name} · {themeName(s.p.themeId)}</small></span>, sort: (s) => s.p.title },
@@ -398,13 +362,12 @@ function Ranking({ cur, meds, qmeds, onPost, themeName }: { cur: Scored[]; meds:
   const exportT = (): Table => ({ name: 'indice-ranking', headers: ['Data', 'Rede', 'Descrição', 'Formato', 'Tema', 'Compartilhamentos', 'Comentários', 'Curtidas', 'Visualizações', 'Interação Composta', 'Alcance Composto', 'Índice de Desempenho', 'Índice ÷ mediana da rede', 'Perfil', 'Link'],
     rows: rows.map((s) => [s.p.date, PLATFORM_BY_ID[s.p.platform].name, s.p.caption, FORMAT_BY_ID[s.p.format].name, themeName(s.p.themeId), s.p.metrics.shares, s.p.metrics.comments, s.p.metrics.likes, s.p.metrics.views, s.x.interaction, s.x.reach, s.x.index, relative(s, meds), (() => { const q = quadrantOf(s, qmeds); return q ? qinfo[q].label : null; })(), s.p.url]) });
   return (
-    <Section title="Ranking pelo Índice de Desempenho" sub="'Relativo à rede' ordena pelo índice dividido pela mediana da rede no período: coloca no mesmo pódio um sucesso do Threads e um do Instagram. 'Absoluto' ordena pelos pontos.">
+    <Section title="Ranking pelo Índice de Desempenho" sub="Ordenado pelo Índice de Desempenho, do maior para o menor. A coluna '× mediana da rede' divide o índice pela mediana da rede no período, para comparar redes de escalas diferentes. Clique no título de outra coluna para reordenar.">
       <Panel light title="Publicações" tools={<><input className="inp" placeholder="Buscar texto ou link" aria-label="Buscar publicações" value={search} onChange={(e) => setSearch(e.target.value)} /><ExportButtons table={exportT} /></>}>
         <div className="f-row" style={{ marginBottom: 10 }}>
-          <div className="f-group"><span className="f-label">Ordenar por</span><Segmented value={order} label="Ordenação" options={[{ id: 'rel', label: 'Relativo à rede' }, { id: 'abs', label: 'Absoluto' }]} onChange={setOrder} /></div>
           <div className="f-group"><span className="f-label">Perfil</span><Segmented value={quad} label="Perfil" options={[{ id: 'all', label: 'Todos' }, ...QUADRANTS.map((q) => ({ id: q.id, label: q.label }))]} onChange={(v) => setQuad(v as 'all' | Quadrant)} /></div>
         </div>
-        <DataTable key={order} rows={rows} cols={cols} rowKey={(s) => s.p.id} onRowClick={(s) => onPost(s.p)} pageSize={10} />
+        <DataTable rows={rows} defaultSort="i" cols={cols} rowKey={(s) => s.p.id} onRowClick={(s) => onPost(s.p)} pageSize={10} />
         <p className="small muted" style={{ marginTop: 8 }}>Composição: participação de visualizações, compartilhamentos, comentários e curtidas (já com os pesos) no índice da publicação. Clique em uma linha para ver o detalhe.</p>
       </Panel>
     </Section>

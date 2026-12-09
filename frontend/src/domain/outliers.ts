@@ -9,10 +9,15 @@ import { median, postEngagement } from './aggregate';
  * do recorte (período e filtros) que têm engajamento. Como as redes têm escalas muito diferentes,
  * cada uma tem o seu próprio corte. A base (visualizações ou impressões) não entra no
  * cálculo: serve só para posicionar a publicação no gráfico de dispersão.
+ *
+ * Outliers NEGATIVOS (`low`): Z-score do log10(1 + engajamento) dentro da rede, abaixo de −`LIMITE_Z_BAIXO`.
+ * No engajamento bruto o Z nunca passa de cerca de −0,6 (não existe engajamento negativo e a distribuição
+ * é muito assimétrica), por isso o lado de baixo usa a escala log, a mesma do gráfico.
  */
 
 const MIN_POR_REDE = 8; // abaixo disso não há referência para comparar
 export const LIMITE_Z = 3;
+export const LIMITE_Z_BAIXO = 2;
 
 export interface ScatterPoint {
   post: Post; base: number | null; engagement: number;
@@ -20,6 +25,10 @@ export interface ScatterPoint {
   z: number | null;
   /** estourou: z acima de `LIMITE_Z` */
   outlier: boolean;
+  /** Z-score do log10(1 + engajamento) na rede */
+  zLog: number | null;
+  /** muito abaixo do padrão da rede: zLog abaixo de −`LIMITE_Z_BAIXO` */
+  low: boolean;
 }
 
 /** Tendência da rede: log10(1 + engajamento) = a + b · log10(1 + base), por mínimos quadrados. */
@@ -39,7 +48,7 @@ export function fitTrend(points: { base: number | null; engagement: number }[]):
 /** Tendência de cada rede, ajustada sem as publicações que estouraram (para não puxarem a reta). */
 export function networkTrends(points: ScatterPoint[]): Trend[] {
   const by = new Map<PlatformId, ScatterPoint[]>();
-  for (const q of points) if (!q.outlier) (by.get(q.post.platform) ?? by.set(q.post.platform, []).get(q.post.platform)!).push(q);
+  for (const q of points) if (!q.outlier && !q.low) (by.get(q.post.platform) ?? by.set(q.post.platform, []).get(q.post.platform)!).push(q);
   return [...by.entries()].flatMap(([platform, qs]) => { const t = fitTrend(qs); return t ? [{ platform, ...t }] : []; });
 }
 
@@ -75,9 +84,13 @@ export function scatterPoints(posts: Post[]): ScatterPoint[] {
     const ys = ps.map((p) => postEngagement(p) as number);
     const media = ys.reduce((s, y) => s + y, 0) / ys.length;
     const desvio = ys.length >= MIN_POR_REDE ? Math.sqrt(ys.reduce((s, y) => s + (y - media) ** 2, 0) / (ys.length - 1)) : 0;
+    const ls = ys.map((y) => Math.log10(1 + y));
+    const mediaLog = ls.reduce((s, y) => s + y, 0) / ls.length;
+    const desvioLog = ys.length >= MIN_POR_REDE ? Math.sqrt(ls.reduce((s, y) => s + (y - mediaLog) ** 2, 0) / (ls.length - 1)) : 0;
     ps.forEach((p, i) => {
       const z = desvio > 0 ? (ys[i] - media) / desvio : null;
-      out.push({ post: p, base: postBase(p), engagement: ys[i], z, outlier: z !== null && z > LIMITE_Z });
+      const zLog = desvioLog > 0 ? (ls[i] - mediaLog) / desvioLog : null;
+      out.push({ post: p, base: postBase(p), engagement: ys[i], z, outlier: z !== null && z > LIMITE_Z, zLog, low: zLog !== null && zLog < -LIMITE_Z_BAIXO });
     });
   }
   return out;

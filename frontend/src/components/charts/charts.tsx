@@ -90,7 +90,7 @@ export function LineChart({ labels, series, compare, fmt, height = 250, peaks = 
   const axFmt = rel ? (v: number) => (v === 0 ? 'mín.' : v === 100 ? 'máx.' : `${v}%`) : fmt;
   const all = [...ps, ...(compare ?? [])].flatMap((s) => s.values).concat(band ? [...band.q1, ...band.q3] : []).filter((v): v is number => v !== null);
   const lo = all.length ? Math.min(...all) : 0, hi = all.length ? Math.max(...all) : 1;
-  const sc = rel ? { min: -4, max: 104, ticks: [0, 25, 50, 75, 100] } : niceScale(zero && lo > 0 ? 0 : lo - (hi - lo) * 0.05, hi + (hi - lo) * 0.04 || 1, 5);
+  const sc = rel ? { min: -4, max: 104, ticks: [0, 25, 50, 75, 100] } : niceScale(zero && lo >= 0 ? 0 : lo - (hi - lo) * 0.05, hi + (hi - lo) * 0.04 || 1, 5);
   const x = (i: number) => L + (n <= 1 ? (W - L - R) / 2 : ((W - L - R) * i) / (n - 1));
   const y = (v: number) => TOP + (height - TOP - B) * (1 - (v - sc.min) / (sc.max - sc.min || 1));
   const path = (vals: (number | null)[]) => {

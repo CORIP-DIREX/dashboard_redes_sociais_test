@@ -166,7 +166,7 @@ function Insights({ cur, S, conc, meds, qmeds }: { cur: Scored[]; S: ReturnType<
 type EvoStat = 'mediana' | 'total' | 'relativo';
 function Evolution({ cur, range, nets, meds }: { cur: Scored[]; range: Range; nets: PlatformId[]; meds: Map<PlatformId, number> }) {
   const [g, setG] = useState<Granularity>(range.end - range.start > 120 ? 'mes' : 'semana');
-  const [stat, setStat] = useState<EvoStat>('mediana');
+  const [stat, setStat] = useState<EvoStat>('relativo');
   const [off, setOff] = useState<string[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const buckets = useMemo(() => makeBuckets(range, g), [range, g]);
@@ -189,7 +189,7 @@ function Evolution({ cur, range, nets, meds }: { cur: Scored[]; range: Range; ne
     <Section title="Evolução do índice" sub="Por rede, na granularidade escolhida. 'Relativo' divide cada publicação pela mediana da sua rede no período: 1× é o típico da rede, o que permite comparar redes de escalas diferentes.">
       <Panel title={stat === 'total' ? 'Índice total (pontos)' : stat === 'relativo' ? 'Índice relativo à mediana da rede (×)' : 'Índice mediano por publicação (pontos)'} tools={<><PngButton target={box} name="indice-evolucao" /><ExportButtons table={exportT} /></>}>
         <div className="f-row" style={{ marginBottom: 10 }}>
-          <div className="f-group"><span className="f-label">Medida</span><Segmented value={stat} label="Medida" options={[{ id: 'mediana', label: 'Mediana' }, { id: 'relativo', label: 'Relativo à rede' }, { id: 'total', label: 'Total' }]} onChange={setStat} /></div>
+          <div className="f-group"><span className="f-label">Medida</span><Segmented value={stat} label="Medida" options={[{ id: 'relativo', label: 'Relativo à rede' }, { id: 'mediana', label: 'Mediana' }, { id: 'total', label: 'Total' }]} onChange={setStat} /></div>
           <div className="f-group"><span className="f-label">Granularidade</span><Segmented value={g} label="Granularidade" options={[{ id: 'semana', label: 'Semana' }, { id: 'mes', label: 'Mês' }]} onChange={setG} /></div>
         </div>
         <Well><div ref={box}><LineChart labels={buckets.map((b) => b.label)} series={shown} fmt={fmt} height={280} aria="Evolução do Índice de Desempenho por rede" /></div></Well>
@@ -292,7 +292,7 @@ function QuadrantChart({ pts, onPost }: { pts: { s: Scored; rx: number; ry: numb
   const shown = useMemo(() => (pts.length > MAX_DOTS ? [...pts].sort((a, b) => b.s.x.index - a.s.x.index).slice(0, MAX_DOTS) : pts), [pts]);
   const lg = (v: number) => Math.log10(Math.min(1000, Math.max(0.001, v)));
   const xs = shown.map((p) => lg(p.rx)), ys = shown.map((p) => lg(p.ry));
-  const span = (vs: number[]) => { const a = Math.min(-1, ...vs), b = Math.max(1, ...vs); const m = Math.max(-a, b); return [-Math.ceil(m), Math.ceil(m)] as const; };
+  const span = (vs: number[]) => [Math.floor(Math.min(-1, ...vs)), Math.ceil(Math.max(1, ...vs))] as const;
   const [x0, x1] = span(xs), [y0, y1] = span(ys);
   const px = (v: number) => L + ((lg(v) - x0) / (x1 - x0)) * (W - L - R), py = (v: number) => T + (H - T - B) * (1 - (lg(v) - y0) / (y1 - y0));
   const ticks = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => 10 ** (a + i));

@@ -154,3 +154,5 @@ pip install -r requirements.txt
 ```
 
 Rode sempre os comandos deste arquivo com o `.venv` ativo.
+
+Node.js (front): instalação portátil em `C:\Users\P_924875\tools\node` (v26.15.0 LTS), **fora do PATH**. Antes de `npm`, rode `$env:Path = "C:\Users\P_924875\tools\node;$env:Path"`. Para atualizar, baixe o zip de nodejs.org/dist, confira o SHA256 e substitua a pasta.

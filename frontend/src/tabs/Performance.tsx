@@ -10,7 +10,7 @@ import {
 } from '../domain/performance';
 import { useStore } from '../state/store';
 import type { IndexWeights, PlatformId } from '../types';
-import { Columns, HeatTable, LineChart, Legend, PngButton, RangeBar, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
+import { Columns, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
 import { DataTable, Empty, ExportButtons, Note, Panel, PlatformBadge, Section, Segmented, Select, Well, type Col } from '../components/ui/ui';
 import type { Table } from '../utils/export';
 
@@ -60,7 +60,6 @@ function PerformanceBody({ w, range }: { w: IndexWeights; range: Range }) {
       <Evolution cur={cur} range={range} nets={nets} meds={meds} />
       <Anatomy cur={cur} nets={nets} />
       <QuadrantSection cur={cur} qmeds={qmeds} nets={nets} onPost={setOpenPost} />
-      <Thermometer cur={cur} ref_={ref} nets={nets} benchDays={benchDays} />
       <MatrixSection cur={cur} nets={nets} />
       <Ranking cur={cur} meds={meds} qmeds={qmeds} onPost={setOpenPost} themeName={(id) => ds.themes.find((t) => t.id === id)?.name ?? id} />
     </div>
@@ -279,26 +278,6 @@ function QuadrantChart({ pts, onPost }: { pts: { s: Scored; rx: number; ry: numb
       </svg>
       {h && <div className="tip" style={{ left: Math.min(px(h.rx) + 10, W - 250), top: Math.max(0, py(h.ry) - 70), maxWidth: 240 }}><b>{h.s.p.title}</b><div className="row"><span>{PLATFORM_BY_ID[h.s.p.platform].name} · {fmtDMY(h.s.p.day)}</span></div><div className="row"><span>Índice</span><span>{fmtIdx(h.s.x.index)} pts</span></div><div className="row"><span>Alcance</span><span>{fmtX(h.rx)} a mediana</span></div><div className="row"><span>Interação</span><span>{fmtX(h.ry)} a mediana</span></div></div>}
     </div>
-  );
-}
-
-/* ---------------------------------------------------------------- termômetro (benchmark por rede) */
-function Thermometer({ cur, ref_, nets, benchDays }: { cur: Scored[]; ref_: Scored[]; nets: PlatformId[]; benchDays: number }) {
-  const rows = nets.map((p) => ({ p, b: benchIndex(cur.filter((s) => s.p.platform === p), ref_.filter((s) => s.p.platform === p)) }));
-  const exportT = (): Table => ({ name: 'indice-benchmark', headers: ['Rede', 'Publicações no período', 'Índice mediano no período (pts)', `Publicações na referência (${benchDays} d)`, 'Mediana da referência', 'Q1 da referência', 'Q3 da referência', 'Sinal'], rows: rows.map(({ p, b }) => [PLATFORM_BY_ID[p].name, b.n, b.median, b.nRef, b.refMedian, b.q1, b.q3, b.status]) });
-  return (
-    <Section title="Termômetro por rede" sub={`Índice mediano por publicação no período contra as publicações dos ${benchDays} dias anteriores (faixa Q1–Q3 em cinza, mediana em laranja, período em verde). Menos de ${BENCH_MIN_N} publicações na referência: amostra insuficiente. A janela de referência segue o seletor de benchmark dos filtros.`}>
-      <Panel light title="Cada rede contra o próprio histórico" tools={<ExportButtons table={exportT} />}>
-        <div className="tbl-wrap"><table className="tbl">
-          <thead><tr><th>Rede</th><th className="num">Publicações</th><th className="num">Índice mediano</th><th className="num">Mediana de referência</th><th style={{ minWidth: 180 }}>Posição na faixa de referência</th><th>Sinal</th><th className="num">Variação vs. referência</th></tr></thead>
-          <tbody>{rows.map(({ p, b }) => (
-            <tr key={p}><td><PlatformBadge id={p} /></td><td className="num">{fmtInt(b.n)}</td><td className="num"><b>{fmtIdx(b.median)}</b></td><td className="num">{fmtIdx(b.refMedian)}</td>
-              <td>{b.q1 !== null && b.q3 !== null && b.median !== null && b.refMedian !== null ? <RangeBar q1={b.q1} q3={b.q3} med={b.refMedian} value={b.median} /> : <span className="nd">{ND}</span>}</td>
-              <td><BenchPill b={b} /></td><td className="num">{(() => { const v = variation(b.median, b.refMedian); return v === null ? <span className="nd">{ND}</span> : fmtDeltaPct(v); })()}</td></tr>
-          ))}</tbody>
-        </table></div>
-      </Panel>
-    </Section>
   );
 }
 

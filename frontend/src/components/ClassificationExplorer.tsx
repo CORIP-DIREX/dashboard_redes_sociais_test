@@ -228,7 +228,7 @@ export function ClassificationExplorer({ posts: all, minN, pick, onPick }: Props
   const [size, setSize] = useState<Size>('posts');
   // ligado = outliers com o engajamento real; desligado = engajamento deles trocado pela mediana da rede
   const [showOutliers, setShowOutliers] = useState(true);
-  const [showScatter, setShowScatter] = useState(false);
+  const [showScatter, setShowScatter] = useState(true);
   // avaliado no recorte inteiro, cada publicação contra a média e o desvio da sua rede
   const points = useMemo(() => scatterPoints(all), [all]);
   const outlierIds = useMemo(() => new Set(points.filter((q) => q.outlier).map((q) => q.post.id)), [points]);

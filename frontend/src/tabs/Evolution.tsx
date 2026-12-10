@@ -236,7 +236,7 @@ function NetworkKpis() {
     const s2 = { ...sel, platforms: [p] };
     const t = buildTable(ds, s2);
     const main = computeKpi(ds, s2, principalId(p), range, prev, benchDays, false);
-    return { p, t, main, followers: evalKpi('followers', t, range.start, range.end), posts: evalKpi('posts', t, range.start, range.end), views: evalKpi('views', t, range.start, range.end), er: evalKpi('er', t, range.start, range.end), net: evalKpi('net', t, range.start, range.end) };
+    return { p, t, main, followers: evalKpi('followers', t, range.start, range.end), posts: evalKpi('posts', t, range.start, range.end), views: evalKpi('views', t, range.start, range.end), er: evalKpi('er', t, range.start, range.end) };
   });
   const [kpiPick, setKpiPick] = useState<KpiId | null>(null);
   const options: KpiId[] = net ? ([principalId(net), 'views', 'impressions', 'engagement', 'er'] as KpiId[]).filter((k, i, a) => a.indexOf(k) === i && KPI_BY_ID[k].covers(net)) : [];
@@ -263,9 +263,8 @@ function NetworkKpis() {
                 <span className="small muted">KPI principal: {KPI_BY_ID[principalId(c.p)].label}</span>
                 <span className="big">{fmtKpi(c.main.value, def.fmt)}</span>
                 <span className={`k-delta ${c.main.delta === null ? 'flat' : c.main.delta > 0 ? 'up' : 'down'}`}>{c.main.delta === null ? 'variação não calculável' : `${def.delta === 'pp' ? fmtDeltaPP(c.main.delta) : fmtDeltaPct(c.main.delta)} vs. anterior`}</span>
-                <span className="small" title="Seguidores no fim do período; saldo = soma do saldo diário dos dias com registro (coleta iniciada em 08/12/2026)">
+                <span className="small" title="Seguidores no fim do período (registro próprio, iniciado em 08/12/2026)">
                   <span className="muted">Seguidores</span> <b>{c.followers === null ? ND : fmtCompact(c.followers)}</b>
-                  {c.net !== null && <> <span className="muted">· saldo</span> <b>{c.net > 0 ? '+' : ''}{fmtCompact(c.net)}</b></>}
                 </span>
               </button>
               <button type="button" className="pc-toggle" aria-expanded={open} onClick={() => setOpenNets((o) => (o.includes(c.p) ? o.filter((x) => x !== c.p) : [...o, c.p]))}>
@@ -276,7 +275,6 @@ function NetworkKpis() {
                   {b && c.main.value !== null ? <span className="small"><span className={`pill ${b.status}`}>{b.status === 'acima' ? '▲ acima do padrão' : b.status === 'abaixo' ? '▼ abaixo do padrão' : '● dentro do padrão'}</span> <span className="muted">mediana {fmtKpi(b.median, def.fmt)}</span></span> : <span className="small nd">Benchmark: histórico insuficiente</span>}
                   <ul>
                     <li><span>Seguidores</span><b>{c.followers === null ? ND : fmtCompact(c.followers)}</b></li>
-                    <li><span>Saldo líquido</span><b>{c.net === null ? ND : fmtCompact(c.net)}</b></li>
                     <li><span>Publicações</span><b>{c.posts === null ? ND : fmtInt(c.posts)}</b></li>
                     <li><span>Visualizações</span><b>{c.views === null ? ND : fmtCompact(c.views)}</b></li>
                     <li><span>Taxa de engaj. {c.t.erBase ? `(${c.t.erBase === 'views' ? 'visual.' : 'impr.'})` : ''}</span><b>{c.er === null ? ND : fmtPct(c.er, 2)}</b></li>

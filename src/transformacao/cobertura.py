@@ -15,7 +15,7 @@ METRICAS_COBERTURA = [
 
 # O que a proposta pede e a planilha atual NÃO traz (revisar quando a origem mudar).
 LIMITACOES_FIXAS = [
-    "Seguidores, novos seguidores, perdas e saldo líquido: colunas vazias na planilha; cartões e série de seguidores indisponíveis.",
+    "Seguidores: a planilha não traz (colunas vazias). O registro diário vem de coleta própria, iniciada em 08/12/2026, e o histórico anterior não existe; novos seguidores/perdas separados não estão disponíveis (só o saldo diário).",
     "Alcance (contas únicas): a planilha não traz; a coluna 'Mtrc - Alcance' equivale a visualizações e é tratada como tal.",
     "Tempo assistido, retenção e conclusão: sem coluna na planilha (só 1 valor em '% visualização média').",
     "Aba Público (faixa etária, gênero, localização, horários): sem dados demográficos na planilha.",

@@ -115,6 +115,14 @@ def salvar_dados_json(tabelas: dict) -> dict:
         tamanhos["anotacoes.json"] = arquivo_anotacoes.stat().st_size  # fonte indisponível: não apaga
     else:
         tamanhos["anotacoes.json"] = _gravar_json(arquivo_anotacoes, qual.get("anotacoes", []))
+    arquivo_seguidores = pasta / "seguidores_diarios.json"
+    seguidores = None
+    if arquivo_seguidores.exists():  # gerado por src/seguidores.py; aqui só o resumo para o manifest
+        tamanhos["seguidores_diarios.json"] = arquivo_seguidores.stat().st_size
+        linhas = json.loads(arquivo_seguidores.read_text(encoding="utf-8")).get("linhas", [])
+        if linhas:
+            datas = sorted({l[1] for l in linhas})
+            seguidores = {"inicio": datas[0], "fim": datas[-1], "dias": len(datas), "redes": sorted({l[0] for l in linhas})}
     dicionario = json.loads((config.BASE_DIR / "config" / "dicionario_metricas.json").read_text(encoding="utf-8"))
     tamanhos["dicionario_metricas.json"] = _gravar_json(pasta / "dicionario_metricas.json", dicionario)
     particoes = _gravar_particoes(base)
@@ -133,6 +141,7 @@ def salvar_dados_json(tabelas: dict) -> dict:
         "formato_tabelas": "colunar: {colunas: [...], linhas: [[...]]}",
         "arquivos": {n: n for n in tamanhos},
         "particoes": particoes,
+        "seguidores_diarios": seguidores,
         "qualitativo_disponivel": bool(qual),
         "limitacoes": tabelas.get("limitacoes", []),
     }

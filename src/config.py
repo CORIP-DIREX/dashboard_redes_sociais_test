@@ -19,6 +19,10 @@ URL_ANOTACOES = os.getenv(
     "https://script.google.com/macros/s/AKfycbzFKF8sgg2cnd-Jo7lau71N11dBbpWS0FDer-jrbTBV-fmOOO5ibQAxMK64gui1UEeG/exec",
 )
 
+# Seguidores diários: CSV local do projeto `seguidores` (não versionado; existe só na máquina de coleta).
+# O pipeline o mescla em docs/dados/seguidores_diarios.json, que é o histórico publicado.
+CSV_SEGUIDORES = Path(os.getenv("CSV_SEGUIDORES", BASE_DIR.parent / "seguidores" / "dados" / "seguidores.csv"))
+
 # --- Cache (gitignored) --- #
 PASTA_CACHE = BASE_DIR / "cache"
 ARQUIVO_BRUTO = PASTA_CACHE / "bruto.parquet"
@@ -46,6 +50,7 @@ TAMANHOS_ALVO = {
     "benchmark.json": 200 * 1024,
     "conteudos_agregado.json": 500 * 1024,
     "anotacoes.json": 50 * 1024,
+    "seguidores_diarios.json": 200 * 1024,
     "dicionario_metricas.json": 50 * 1024,
 }
 TAMANHO_ALVO_PARTICAO = 1024 * 1024

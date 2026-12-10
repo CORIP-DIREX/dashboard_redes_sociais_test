@@ -60,9 +60,14 @@ Com 80 mil linhas, **nunca** publicar linhas brutas num só arquivo. O front car
 | `publicacoes/AAAA-MM.json` | posts do mês com métricas e classificação (carregado sob demanda) | < 1 MB cada |
 | `conteudos_agregado.json` | tema × formato × rede: n, soma, média, mediana | < 500 KB |
 | `anotacoes.json` | cópia de reserva das anotações por publicação | < 50 KB |
+| `seguidores_diarios.json` | rede × dia: seguidores e saldo vs. dia anterior (coleta própria, desde 08/12/2026) | < 200 KB |
 | `dicionario_metricas.json` | definição, fonte, unidade, denominador, agregação | < 50 KB |
 
 Corte estrutural (decisão da equipe, dez/2026): **só entram dados a partir de 01/06/2025** (`DATA_INICIO_DADOS` em `src/config.py`, aplicado em `transformar_dados` antes das agregações); todas as saídas e partições começam nessa data. Constantes em `src/config.py`/`carga.py`, não no front-end. Se um arquivo passar do alvo, particione ou reduza colunas.
+
+## Seguidores diários
+
+A planilha não traz seguidores. O projeto irmão `seguidores` (pasta `..\seguidores`, coleta diária às 8h) grava `dados/seguidores.csv`, que **não é versionado** e existe só na máquina local. `src/seguidores.py` (`CSV_SEGUIDORES` sobrescreve o caminho) lê esse CSV e o **mescla** em `docs/dados/seguidores_diarios.json`, que é o histórico publicado: o CSV vence em dia repetido, célula vazia nunca apaga valor publicado, vazio é n/d (nunca zero), e o saldo só existe entre dias consecutivos. Sem o CSV (outra máquina), o JSON anterior fica como está. O front mostra a tabela "Seguidores diários" em Evolução e redes. Colunas do CSV: Instagram, TikTok, Bluesky, Facebook, Threads, X, YouTube (arredondado de 10 em 10 mil), Pinterest, Kwai. Os KPIs de seguidores do front ainda dependem de `resumo_diario.json` (vazio na planilha).
 
 ## Cache e leitura incremental
 

@@ -181,6 +181,9 @@ export interface DatasetMeta {
   indexWeights: IndexWeights | null;
 }
 
+/** Seguidores da conta num dia (registro próprio, seguidores_diarios.json); `gain` é o saldo contra o dia anterior (null se não houver D-1) */
+export interface FollowerDay { platform: PlatformId; date: string; followers: number; gain: number | null }
+
 export interface Dataset {
   meta: DatasetMeta;
   profiles: Profile[];
@@ -191,5 +194,7 @@ export interface Dataset {
   /** cópia publicada pelo pipeline, usada se a API de anotações não responder */
   notes: PostNote[];
   audience: PlatformAudience[];
+  /** registro diário de seguidores; vazio se o pipeline ainda não publicou */
+  followersDaily: FollowerDay[];
   generatedAt: string;
 }

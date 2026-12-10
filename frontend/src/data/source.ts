@@ -1,5 +1,5 @@
 import type {
-  Dataset, DictEntry, FormatId, IndexWeights, NetworkCoverage, NetworkKpi, PlatformId, Post, Profile, Theme,
+  Dataset, DictEntry, FollowerDay, FormatId, IndexWeights, NetworkCoverage, NetworkKpi, PlatformId, Post, Profile, Theme,
 } from '../types';
 import { configurePlatforms, FORMAT_ID_BY_NAME, NO_THEME, PLATFORM_ID_BY_NAME } from './catalog';
 import { configureCalendar, dayOf } from '../domain/dates';
@@ -45,6 +45,7 @@ interface PostRow {
   descricao: string | null;
 }
 
+interface FollowerRow { rede: string; data: string; seguidores: number; ganho: number | null }
 const ESQUEMA_SUPORTADO = 1;
 /** Temas legislativos (config/taxonomia_temas.json) na ordem de exibição; outros que aparecerem vão ao fim. */
 const TEMAS_BASE = [
@@ -90,14 +91,15 @@ export class PipelineDataSource implements DataSource {
     }
     const parts = [...manifest.particoes].sort((a, b) => a.mes.localeCompare(b.mes));
     if (!parts.length) throw new Error('manifest.json não lista partições de publicações.');
-    const total = parts.length + 3;
+    const total = parts.length + 3;  // o arquivo de seguidores é opcional e fica fora da barra de progresso
     let done = 0;
     const tick = () => onProgress?.(++done, total);
 
-    const [bench, dictRaw, annRaw, ...tables] = await Promise.all([
+    const [bench, dictRaw, annRaw, follRaw, ...tables] = await Promise.all([
       getJson<BenchmarkJson>(this.base, manifest.arquivos['benchmark.json'] ?? 'benchmark.json').then((v) => (tick(), v)),
       getOptional<Record<string, Omit<DictEntry, 'key'>>>(this.base, manifest.arquivos['dicionario_metricas.json'] ?? 'dicionario_metricas.json', {}).then((v) => (tick(), v)),
       getOptional<unknown>(this.base, manifest.arquivos['anotacoes.json'] ?? 'anotacoes.json', []).then((v) => (tick(), v)),
+      getOptional<Colunar>(this.base, manifest.arquivos['seguidores_diarios.json'] ?? 'seguidores_diarios.json', { colunas: [], linhas: [] }),
       ...parts.map((p) => getJson<Colunar>(this.base, p.arquivo).then((v) => (tick(), v))),
     ]);
 
@@ -151,6 +153,12 @@ export class PipelineDataSource implements DataSource {
     const order = manifest.redes.filter((n) => seenPlatforms.has(n) && PLATFORM_ID_BY_NAME[n]).map((n) => PLATFORM_ID_BY_NAME[n]) as PlatformId[];
     configurePlatforms(order, bench.cobertura ?? {}, bench.kpi_por_rede ?? {}, formatsByPlatform);
 
+    const followersDaily: FollowerDay[] = [];
+    for (const r of rows<FollowerRow>(follRaw)) {
+      const platform = PLATFORM_ID_BY_NAME[r.rede];
+      if (platform && typeof r.seguidores === 'number') followersDaily.push({ platform, date: r.data, followers: r.seguidores, gain: r.ganho ?? null });
+    }
+
     const themeList = [...TEMAS_BASE.filter((n) => themeNames.has(n)), ...[...themeNames].filter((n) => !TEMAS_BASE.includes(n) && n !== NO_THEME).sort(), ...(themeNames.has(NO_THEME) ? [NO_THEME] : [])];
     const themes: Theme[] = themeList.map((name) => ({ id: themeId(name), name }));
     const profiles = [...profilesMap.values()].sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform) || a.name.localeCompare(b.name));
@@ -166,7 +174,7 @@ export class PipelineDataSource implements DataSource {
         hasPaid: paidSeen, hasAudience: false,
         indexWeights: bench.indice_desempenho?.pesos ?? null,
       },
-      profiles, themes, posts, account: [], editorials: [], notes: parseNotes(annRaw), audience: [], generatedAt: manifest.gerado_em,
+      profiles, themes, posts, account: [], editorials: [], notes: parseNotes(annRaw), audience: [], followersDaily, generatedAt: manifest.gerado_em,
     };
   }
 }

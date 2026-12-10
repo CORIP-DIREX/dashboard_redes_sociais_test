@@ -16,6 +16,7 @@ import { Picker } from '../components/ui/picker';
 import { SmallMultiples } from '../components/charts/SmallMultiples';
 import { Legend, LineChart, PngButton, type LineSeries } from '../components/charts/charts';
 import { fmtKpi } from '../components/Kpi';
+import { FollowersDaily } from './FollowersDaily';
 import type { Table } from '../utils/export';
 
 const fmtFor = (f: 'compact' | 'pct') => (f === 'pct' ? (v: number) => fmtPct(v, 2) : fmtCompact);
@@ -150,7 +151,8 @@ export function Evolution() {
       </Section>
 
       <NetworkKpis />
-      
+
+      <FollowersDaily />
     </div>
   );
 }

@@ -18,7 +18,7 @@ export const SECTIONS: SectionCfg[] = [
     caveat: 'Visualizações somadas entre redes não representam audiência única, e impressões têm definição própria.' },
   { id: 'eficiencia', title: 'Eficiência e médias por publicação', sub: 'Evitam que o aumento da frequência distorça a leitura', main: 'engPerPost', others: ['er', 'viewsPerPost', 'imprPerPost', 'viewsPerFollower'],
     caveat: 'As médias por publicação evitam que o aumento da frequência de postagens distorça a leitura do desempenho.' },
-  { id: 'audiencia', title: 'Audiência', sub: 'Seguidores como vínculos de seguimento, não pessoas únicas', main: 'newF', others: ['followers', 'lost', 'net', 'growth'],
+  { id: 'audiencia', title: 'Audiência', sub: 'Seguidores como vínculos de seguimento, não pessoas únicas', main: 'net', others: ['followers', 'newF', 'lost', 'growth'],
     caveat: 'Lembre que seguidores somados entre redes são vínculos de seguimento, e não pessoas únicas.' },
 ];
 

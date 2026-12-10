@@ -65,6 +65,7 @@ export function configurePlatforms(
   coverage: Record<string, NetworkCoverage>,
   kpis: Record<string, NetworkKpi>,
   formatsByPlatform: Record<string, Set<FormatId>>,
+  followerNets: Set<string> = new Set(),
 ) {
   PLATFORMS.length = 0;
   PLATFORM_IDS.length = 0;
@@ -84,7 +85,7 @@ export function configurePlatforms(
       kpiNote: k?.motivo ?? null,
       available,
       // seguidores só contam como disponíveis com cobertura plena (hoje a planilha traz a coluna quase vazia)
-      hasFollowers: full('seguidores'), hasNewFollowers: full('seguidores_novos'), hasLost: false, hasWatch: false,
+      hasFollowers: full('seguidores') || followerNets.has(st.name), hasNewFollowers: full('seguidores_novos'), hasLost: false, hasWatch: false,
       formats: FORMATS.map((f) => f.id).filter((f) => formatsByPlatform[st.name]?.has(f)),
     };
     PLATFORMS.push(info);

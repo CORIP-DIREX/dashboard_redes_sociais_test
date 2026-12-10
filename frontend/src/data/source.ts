@@ -151,7 +151,7 @@ export class PipelineDataSource implements DataSource {
     if (unknownNets.size) console.warn('Redes sem cadastro visual no front (ignoradas):', [...unknownNets]);
 
     const order = manifest.redes.filter((n) => seenPlatforms.has(n) && PLATFORM_ID_BY_NAME[n]).map((n) => PLATFORM_ID_BY_NAME[n]) as PlatformId[];
-    configurePlatforms(order, bench.cobertura ?? {}, bench.kpi_por_rede ?? {}, formatsByPlatform);
+    configurePlatforms(order, bench.cobertura ?? {}, bench.kpi_por_rede ?? {}, formatsByPlatform, new Set(follRaw.linhas.map((l) => String(l[0]))));
 
     const followersDaily: FollowerDay[] = [];
     for (const r of rows<FollowerRow>(follRaw)) {

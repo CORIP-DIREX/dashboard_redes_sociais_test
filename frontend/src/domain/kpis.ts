@@ -33,7 +33,7 @@ export const KPI_DEFS: KpiDef[] = [
   { id: 'followers', label: 'Seguidores atuais', group: 'audiencia', fmt: 'compact', delta: 'pct', stock: true, accountLevel: true, covers: fol, hint: 'Soma de vínculos de seguimento, não de pessoas únicas.' },
   { id: 'newF', label: 'Novos seguidores', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: (p) => PLATFORM_BY_ID[p].hasNewFollowers },
   { id: 'lost', label: 'Perdas de seguidores', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: (p) => PLATFORM_BY_ID[p].hasLost },
-  { id: 'net', label: 'Saldo líquido', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: fol },
+  { id: 'net', label: 'Saldo líquido', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: fol, hint: 'Soma do saldo diário (seguidores do dia − dia anterior) dos dias com registro. A coleta começou em 08/12/2026; dias anteriores não entram.' },
   { id: 'growth', label: 'Crescimento de seguidores', group: 'audiencia', fmt: 'pct', delta: 'pp', accountLevel: true, covers: fol },
   { id: 'views', label: 'Visualizações', group: 'distribuicao', fmt: 'compact', delta: 'pct', covers: av('views'), hint: "Coluna 'Mtrc - Alcance' da planilha, que equivale a visualizações. Somadas entre redes não representam audiência única." },
   { id: 'impressions', label: 'Impressões', group: 'distribuicao', fmt: 'compact', delta: 'pct', covers: av('impressions') },
@@ -62,7 +62,7 @@ export function evalKpi(id: KpiId, t: DailyTable, a: number, b: number): number 
     case 'followers': return t.s.followers[Math.min(b, LAST_DAY)] || null;
     case 'newF': return S('newF');
     case 'lost': return S('lostF');
-    case 'net': return S('net');
+    case 'net': return S('netN') ? S('net') : null;
     case 'growth': { const start = a > 0 ? t.s.followers[a - 1] : t.s.followers[0] - t.s.net[0]; return div(S('net'), start) === null ? null : (S('net') / start) * 100; }
     // sem nenhuma publicação com a métrica no recorte = indisponível (n/d), não zero
     case 'views': return S('postsViews') ? S('views') : null;

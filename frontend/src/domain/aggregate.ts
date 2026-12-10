@@ -1,6 +1,6 @@
 import type { Dataset, FormatId, Post, PlatformId } from '../types';
 import { PLATFORM_BY_ID, PLATFORM_IDS } from '../data/catalog';
-import { DAYS } from './dates';
+import { DAYS, dayOf } from './dates';
 
 export interface Selection {
   platforms: PlatformId[]; // vazio = todas
@@ -30,9 +30,11 @@ export type ErBase = 'views' | 'impressions';
 type SeriesKey =
   | 'views' | 'impressions' | 'likes' | 'comments' | 'shares' | 'saves' | 'clicks'
   | 'posts' | 'postsViews' | 'postsImpr' | 'postsEng' | 'engagement' | 'erNum' | 'erDen'
-  | 'followers' | 'newF' | 'lostF' | 'net';
+  | 'followers' | 'newF' | 'lostF' | 'net' | 'netN';
 
-const KEYS: SeriesKey[] = ['views', 'impressions', 'likes', 'comments', 'shares', 'saves', 'clicks', 'posts', 'postsViews', 'postsImpr', 'postsEng', 'engagement', 'erNum', 'erDen', 'followers', 'newF', 'lostF', 'net'];
+/** dias sem coleta em que o último valor de seguidores ainda vale como "atual" */
+const FOLLOWER_CARRY_DAYS = 3;
+const KEYS: SeriesKey[] = ['views', 'impressions', 'likes', 'comments', 'shares', 'saves', 'clicks', 'posts', 'postsViews', 'postsImpr', 'postsEng', 'engagement', 'erNum', 'erDen', 'followers', 'newF', 'lostF', 'net', 'netN'];
 
 export interface DailyTable {
   sel: Selection;
@@ -109,6 +111,26 @@ export function buildTable(ds: Dataset, sel: Selection): DailyTable {
     if (a.newFollowers !== null) s.newF[a.day] += a.newFollowers;
     if (a.lost !== null) s.lostF[a.day] += a.lost;
   }
+  // Registro diário próprio de seguidores (dados da conta: respondem só à rede). Estoque com preenchimento
+  // de até FOLLOWER_CARRY_DAYS dias sem coleta (para a soma entre redes não cair por uma falha pontual);
+  // `net` soma só saldos calculados (entre dias consecutivos) e `netN` conta quantos entraram.
+  const byNet = new Map<string, Map<number, number>>();
+  for (const f of ds.followersDaily) {
+    if (!plats.has(f.platform)) continue;
+    const d = dayOf(f.date);
+    if (d < 0 || d >= DAYS) continue;
+    (byNet.get(f.platform) ?? byNet.set(f.platform, new Map()).get(f.platform)!).set(d, f.followers);
+    if (f.gain !== null) { s.net[d] += f.gain; s.netN[d] += 1; }
+  }
+  byNet.forEach((m) => {
+    const first = Math.min(...m.keys());
+    for (let d = first; d < DAYS; d++) {
+      for (let k = 0; k <= FOLLOWER_CARRY_DAYS; k++) {
+        const v = m.get(d - k);
+        if (v !== undefined) { s.followers[d] += v; break; }
+      }
+    }
+  });
   const cum = Object.fromEntries(KEYS.map((k) => {
     const c = new Float64Array(DAYS + 1);
     for (let i = 0; i < DAYS; i++) c[i + 1] = c[i] + s[k][i];

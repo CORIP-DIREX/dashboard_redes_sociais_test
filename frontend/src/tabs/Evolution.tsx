@@ -16,7 +16,6 @@ import { Picker } from '../components/ui/picker';
 import { SmallMultiples } from '../components/charts/SmallMultiples';
 import { Legend, LineChart, PngButton, type LineSeries } from '../components/charts/charts';
 import { fmtKpi } from '../components/Kpi';
-import { FollowersDaily } from './FollowersDaily';
 import type { Table } from '../utils/export';
 
 const fmtFor = (f: 'compact' | 'pct') => (f === 'pct' ? (v: number) => fmtPct(v, 2) : fmtCompact);
@@ -152,7 +151,6 @@ export function Evolution() {
 
       <NetworkKpis />
 
-      <FollowersDaily />
     </div>
   );
 }
@@ -265,6 +263,10 @@ function NetworkKpis() {
                 <span className="small muted">KPI principal: {KPI_BY_ID[principalId(c.p)].label}</span>
                 <span className="big">{fmtKpi(c.main.value, def.fmt)}</span>
                 <span className={`k-delta ${c.main.delta === null ? 'flat' : c.main.delta > 0 ? 'up' : 'down'}`}>{c.main.delta === null ? 'variação não calculável' : `${def.delta === 'pp' ? fmtDeltaPP(c.main.delta) : fmtDeltaPct(c.main.delta)} vs. anterior`}</span>
+                <span className="small" title="Seguidores no fim do período; saldo = soma do saldo diário dos dias com registro (coleta iniciada em 08/12/2026)">
+                  <span className="muted">Seguidores</span> <b>{c.followers === null ? ND : fmtCompact(c.followers)}</b>
+                  {c.net !== null && <> <span className="muted">· saldo</span> <b>{c.net > 0 ? '+' : ''}{fmtCompact(c.net)}</b></>}
+                </span>
               </button>
               <button type="button" className="pc-toggle" aria-expanded={open} onClick={() => setOpenNets((o) => (o.includes(c.p) ? o.filter((x) => x !== c.p) : [...o, c.p]))}>
                 {open ? 'Ocultar detalhes' : 'Ver detalhes'} <span aria-hidden>{open ? '▴' : '▾'}</span>

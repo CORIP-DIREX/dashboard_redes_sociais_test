@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { PLATFORMS, PLATFORM_BY_ID } from '../data/catalog';
-import { buildTable, activePlatforms } from '../domain/aggregate';
+import { buildTable, activePlatforms, median } from '../domain/aggregate';
 import { computeKpi, evalKpi, KPI_BY_ID, KPI_DEFS, principalId, type KpiId } from '../domain/kpis';
 import { prevRange, rangeLen } from '../domain/dates';
 import { fmtCompact, fmtDeltaPP, fmtDeltaPct, fmtInt, fmtPct, fmtShare, ND } from '../domain/format';
@@ -8,7 +8,7 @@ import { useStore } from '../state/store';
 import { Section, Panel, Well, Note, Select, ExportButtons, DataTable, PlatformBadge, type Col } from '../components/ui/ui';
 import { KpiLite, SectionCard, fmtKpi } from '../components/Kpi';
 import { describeSection, SECTIONS, type NetRow } from '../domain/narrative';
-import { HBars, LineChart, Legend, PngButton } from '../components/charts/charts';
+import { EffortScatter, HBars, LineChart, Legend, PngButton } from '../components/charts/charts';
 import { bucketValues, makeBuckets, type Granularity } from '../domain/series';
 import type { PlatformId } from '../types';
 import type { Table } from '../utils/export';
@@ -41,6 +41,7 @@ export function Overview() {
       </Section>
 
       <ShareSection />
+      <EffortSection />
       <CompareSection />
       <WeeklyByNetwork />
     </div>
@@ -72,6 +73,48 @@ function ShareSection() {
             text: r.v === null ? ND : `${fmtShare((r.v / (rows.total || 1)) * 100)} · ${fmtKpi(r.v, def.fmt)}`,
           }))} />
         </div></Well>
+      </Panel>
+    </Section>
+  );
+}
+
+/* ---------- esforço × retorno ---------- */
+function EffortSection() {
+  const { ds, state } = useStore();
+  const { sel, range } = state;
+  const ref = useRef<HTMLDivElement>(null);
+  const { rows, missing } = useMemo(() => {
+    const all = activePlatforms(sel).filter((p) => !sel.profileIds.length || sel.profileIds.some((id) => id.startsWith(p + '-'))).map((p) => {
+      const t = buildTable(ds, { ...sel, platforms: [p] });
+      return {
+        p, posts: evalKpi('posts', t, range.start, range.end), withEng: t.sum('postsEng', range.start, range.end),
+        eng: evalKpi('engagement', t, range.start, range.end), perPost: evalKpi('engPerPost', t, range.start, range.end),
+      };
+    });
+    // a escala logarítmica não comporta zero: rede sem publicação ou sem engajamento fica fora e é citada
+    const ok = (r: (typeof all)[number]) => !!r.posts && !!r.perPost;
+    return { rows: all.filter(ok).map((r) => ({ ...r, posts: r.posts!, eng: r.eng!, perPost: r.perPost! })), missing: all.filter((r) => !ok(r)).map((r) => PLATFORM_BY_ID[r.p].name) };
+  }, [ds, sel, range]);
+  const med = rows.length >= 3 ? { x: median(rows.map((r) => r.posts))!, y: median(rows.map((r) => r.perPost))! } : null;
+  const fmtAvg = (v: number) => (v >= 100 ? fmtCompact(v) : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
+  const exp = (): Table => ({
+    name: 'esforco-x-retorno', headers: ['Rede', 'Publicações (esforço)', 'Publicações com engajamento', 'Engajamento total', 'Engajamento médio por publicação (retorno)'],
+    rows: rows.map((r) => [PLATFORM_BY_ID[r.p].name, r.posts, r.withEng, r.eng, r.perPost]),
+  });
+  return (
+    <Section title="Esforço x Retorno" sub="Quantas publicações cada rede recebeu e quanto engajamento cada uma devolveu, em média">
+      <Panel title="Publicações x engajamento por publicação" sub="Escalas logarítmicas. As linhas tracejadas marcam a mediana das redes exibidas (aparecem com 3 redes ou mais)." tools={<><ExportButtons table={exp} /><PngButton target={ref} name="esforco-x-retorno" /></>}>
+        <Well><div ref={ref}>
+          {rows.length ? (
+            <EffortScatter aria="Esforço e retorno por rede: publicações e engajamento médio por publicação" median={med}
+              xLabel="Esforço: publicações no período" yLabel="Retorno: engajamento por publicação" fmtX={fmtCompact} fmtY={fmtAvg}
+              points={rows.map((r) => ({
+                key: r.p, label: PLATFORM_BY_ID[r.p].name, x: r.posts, y: r.perPost,
+                tip: [['Publicações', fmtInt(r.posts)], ['Com engajamento', fmtInt(r.withEng)], ['Engajamento total', fmtCompact(r.eng)], ['Média por publicação', fmtAvg(r.perPost)]],
+              }))} />
+          ) : <p className="small muted">Nenhuma rede do recorte tem engajamento no período.</p>}
+        </div></Well>
+        {missing.length > 0 && <p className="small muted" style={{ marginTop: 8 }}>Fora do gráfico, sem engajamento disponível no recorte: {missing.join(', ')}.</p>}
       </Panel>
     </Section>
   );

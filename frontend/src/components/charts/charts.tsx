@@ -338,6 +338,79 @@ export function Scatter({ dots, aria, xLabel, yLabel, height = 300, fmtY, fmtX }
   );
 }
 
+/* ------------------------------------------------------------------ ESFORÇO × RETORNO */
+export interface EffortPoint { key: string; label: string; x: number; y: number; tip: [string, string][] }
+
+/** marcas 1, 2 e 5 de cada década dentro de [lo, hi] (em log10); só as potências de 10 se ficarem muitas */
+function logTicks(lo: number, hi: number): number[] {
+  const all: number[] = [];
+  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (Math.log10(v) >= lo && Math.log10(v) <= hi) all.push(v); }
+  return all.length > 8 ? all.filter((v) => Number.isInteger(Math.log10(v))) : all;
+}
+
+/**
+ * Dispersão com as duas escalas logarítmicas (as redes diferem em ordens de grandeza), um ponto por rede
+ * (logotipo) e linhas na mediana das redes, que dividem o plano em quatro quadrantes.
+ */
+export function EffortScatter({ points, aria, xLabel, yLabel, median, fmtX, fmtY, height = 420 }: { points: EffortPoint[]; aria: string; xLabel: string; yLabel: string; median: { x: number; y: number } | null; fmtX: (v: number) => string; fmtY: (v: number) => string; height?: number }) {
+  const [ref, W] = useWidth();
+  const [hov, setHov] = useState<EffortPoint | null>(null);
+  const L = 66, R = 16, TOP = 30, B = 74, S = 22;
+  const domain = (vs: number[]) => {
+    const lo = Math.log10(Math.min(...vs)), hi = Math.log10(Math.max(...vs));
+    const pad = Math.max(0.2, (hi - lo) * 0.1);
+    return [lo - pad, hi + pad] as const;
+  };
+  const [x0, x1] = domain(points.map((p) => p.x)), [y0, y1] = domain(points.map((p) => p.y));
+  const px = (v: number) => L + ((Math.log10(v) - x0) / (x1 - x0)) * (W - L - R);
+  const py = (v: number) => TOP + (height - TOP - B) * (1 - (Math.log10(v) - y0) / (y1 - y0));
+  // rótulo à direita, à esquerda, acima ou abaixo do logotipo: a primeira posição que não cobre outro
+  const boxes = points.map((p) => ({ x: px(p.x) - S / 2, y: py(p.y) - S / 2, w: S, h: S }));
+  const labels = points.map((p) => {
+    const cx = px(p.x), cy = py(p.y), w = p.label.length * 7 + 2;
+    const opts = [
+      { x: cx + S / 2 + 4, y: cy - 7 }, { x: cx - S / 2 - 4 - w, y: cy - 7 },
+      { x: cx - w / 2, y: cy - S / 2 - 16 }, { x: cx - w / 2, y: cy + S / 2 + 2 },
+    ].map((o) => ({ ...o, w, h: 14 }));
+    const free = opts.find((o) => o.x >= L && o.x + o.w <= W - R && !boxes.some((b) => o.x < b.x + b.w && b.x < o.x + o.w && o.y < b.y + b.h && b.y < o.y + o.h)) ?? opts[0];
+    boxes.push(free);
+    return free;
+  });
+  return (
+    <div className="chart" ref={ref}>
+      <svg viewBox={`0 0 ${W} ${height}`} width="100%" height={height} role="img" aria-label={aria} style={{ display: 'block' }} onMouseLeave={() => setHov(null)}>
+        {logTicks(y0, y1).map((t) => <g key={t}><line x1={L} x2={W - R} y1={py(t)} y2={py(t)} stroke="#e1eaec" /><T x={L - 8} y={py(t) + 4} anchor="end">{fmtY(t)}</T></g>)}
+        {logTicks(x0, x1).map((t) => <g key={t}><line x1={px(t)} x2={px(t)} y1={TOP} y2={height - B} stroke="#e1eaec" /><T x={px(t)} y={height - B + 17} anchor="middle">{fmtX(t)}</T></g>)}
+        {median && (
+          <g>
+            <line x1={px(median.x)} x2={px(median.x)} y1={TOP} y2={height - B} stroke="#48696f" strokeWidth={1.4} strokeDasharray="6 4" />
+            <line x1={L} x2={W - R} y1={py(median.y)} y2={py(median.y)} stroke="#48696f" strokeWidth={1.4} strokeDasharray="6 4" />
+            <T x={L} y={16} size={11.5} weight={800} fill="#07333a">↖ Menos esforço, mais retorno</T>
+            <T x={W - R} y={16} anchor="end" size={11.5} weight={800} fill="#07333a">Mais esforço, mais retorno ↗</T>
+            <T x={L} y={height - B + 38} size={11.5} weight={800} fill="#6e898e">↙ Menos esforço, menos retorno</T>
+            <T x={W - R} y={height - B + 38} anchor="end" size={11.5} weight={800} fill="#6e898e">Mais esforço, menos retorno ↘</T>
+          </g>
+        )}
+        <T x={(L + W - R) / 2} y={height - 8} anchor="middle" weight={700}>{xLabel}</T>
+        <T x={13} y={TOP + (height - TOP - B) / 2} anchor="middle" weight={700} rotate={-90}>{yLabel}</T>
+        {points.map((p, i) => (
+          <g key={p.key} tabIndex={0} aria-label={`${p.label}: ${p.tip.map(([k, v]) => `${k} ${v}`).join(', ')}`} onMouseEnter={() => setHov(p)} onFocus={() => setHov(p)} onBlur={() => setHov(null)}>
+            <circle cx={px(p.x)} cy={py(p.y)} r={S / 2 + 5} fill="transparent" />
+            {logoOf(p.key) ? <image href={logoOf(p.key)} x={px(p.x) - S / 2} y={py(p.y) - S / 2} width={S} height={S} /> : <circle cx={px(p.x)} cy={py(p.y)} r={7} fill="#134e5e" />}
+            <T x={labels[i].x} y={labels[i].y + 11} fill="#07333a" weight={700} size={12}>{p.label}</T>
+          </g>
+        ))}
+      </svg>
+      {hov && (
+        <div className="tip" style={{ left: Math.max(0, Math.min(px(hov.x) + 18, W - 260)), top: Math.max(0, py(hov.y) - 70) }}>
+          <b>{hov.label}</b>
+          {hov.tip.map(([k, v]) => <div className="row" key={k}><span>{k}</span><span>{v}</span></div>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ MAPA DO BRASIL (UFs) */
 // estados pequenos: rótulo deslocado com linha-guia [dx, dy, âncora]
 const OUT_LABELS: Record<string, [number, number, 'start' | 'end']> = {

@@ -494,7 +494,7 @@ button.effort-row:hover .effort-chev { transform: translateX(2px); }
 .sb-tag { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 99px; background: var(--mint); color: var(--ink); white-space: nowrap; }
 .sb-label { font-size: 13px; color: var(--muted); }
 .sb-big { font-family: var(--font-title); font-weight: 800; font-size: clamp(36px, 4vw, 60px); letter-spacing: -.04em; line-height: 1.05; color: var(--ink); white-space: nowrap; }
-.sb-card > .k-delta { margin-bottom: 10px; }
+.sb-card > .k-delta { margin-bottom: 10px; font-size: 20px; }
 .sb-toggle { margin-top: auto; display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 0 0; background: none; border: 0; border-top: 1px solid #e1ecec; font: 700 13px var(--font); color: var(--chart); cursor: pointer; }
 .sb-toggle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .sb-chev { transition: transform .2s; }
@@ -511,11 +511,12 @@ button.effort-row:hover .effort-chev { transform: translateX(2px); }
 .sb-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .sb-tiles li { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--paper); color: var(--ink-2); font-size: 14px; }
 .sb-tiles b { font-family: var(--font-title); font-size: 24px; letter-spacing: -.02em; color: var(--ink); }
-.sb-tiles small { font-size: 12px; }
+.sb-tiles small { font-size: 17px; }
 .sb-comp { display: grid; gap: 8px; }
 .sb-bar { display: flex; gap: 2px; height: 14px; border-radius: 99px; overflow: hidden; }
 .sb-bar i { flex-basis: 0; }
 .sb-comp ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13.5px; color: var(--ink-2); }
+.sb-comp li b { font-size: 17px; margin-left: 4px; }
 .sb-comp li i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; }
 @keyframes sb-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 1100px) { .sb { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

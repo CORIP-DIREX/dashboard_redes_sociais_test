@@ -10,7 +10,7 @@ import {
 } from '../domain/performance';
 import { useStore } from '../state/store';
 import type { IndexWeights, PlatformId } from '../types';
-import { HBars, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
+import { EffortScatter, HBars, HeatTable, LineChart, Legend, PngButton, StackedBars, SwatchLegend, useWidth } from '../components/charts/charts';
 import { DataTable, Empty, ExportButtons, Note, Panel, PlatformBadge, Section, Segmented, Select, Well, type Col } from '../components/ui/ui';
 import type { Table } from '../utils/export';
 
@@ -59,6 +59,7 @@ function PerformanceBody({ w, range }: { w: IndexWeights; range: Range }) {
       <Insights cur={cur} S={S} conc={conc} meds={meds} qmeds={qmeds} />
       <Evolution cur={cur} range={range} nets={nets} meds={meds} />
       <Anatomy cur={cur} ref_={ref} nets={nets} />
+      <EffortSection cur={cur} range={range} />
       <QuadrantSection cur={cur} qmeds={qmeds} nets={nets} onPost={setOpenPost} />
       <MatrixSection cur={cur} nets={nets} />
       <Ranking cur={cur} meds={meds} qmeds={qmeds} onPost={setOpenPost} themeName={(id) => ds.themes.find((t) => t.id === id)?.name ?? id} />
@@ -237,6 +238,44 @@ function Anatomy({ cur, ref_, nets }: { cur: Scored[]; ref_: Scored[]; nets: Pla
           <SwatchLegend items={MIX_KEYS.map((k) => ({ label: PART_LABEL[k], color: PART_COLORS[k] }))} />
         </Panel>
       </div>
+    </Section>
+  );
+}
+
+/* ---------------------------------------------------------------- esforço × retorno */
+function EffortSection({ cur, range }: { cur: Scored[]; range: Range }) {
+  const { ds, state } = useStore();
+  const { sel } = state;
+  const box = useRef<HTMLDivElement>(null);
+  const posts = useMemo(() => filterPosts(ds, sel, range.start, range.end), [ds, sel, range]);
+  const all = activePlatforms(sel).filter((p) => !sel.profileIds.length || sel.profileIds.some((id) => id.startsWith(p + '-'))).map((p) => {
+    const mine = cur.filter((s) => s.p.platform === p);
+    const s = summarize(mine);
+    return { p, posts: posts.filter((x) => x.platform === p).length, withIndex: s.n, total: s.total ?? 0, mean: s.mean };
+  });
+  // a escala logarítmica não comporta zero: rede sem índice no recorte fica fora e é citada
+  const rows = all.filter((r) => r.posts > 0 && r.total > 0).sort((a, b) => a.total - b.total);
+  const missing = all.filter((r) => !(r.posts > 0 && r.total > 0)).map((r) => PLATFORM_BY_ID[r.p].name);
+  const med = rows.length >= 3 ? { x: median(rows.map((r) => r.total))!, y: median(rows.map((r) => r.posts))! } : null;
+  const exp = (): Table => ({
+    name: 'esforco-x-retorno', headers: ['Rede', 'Quantidade de publicações', 'Publicações com índice', 'Índice de Desempenho total (pts)', 'Índice médio por publicação (pts)'],
+    rows: rows.map((r) => [PLATFORM_BY_ID[r.p].name, r.posts, r.withIndex, r.total, r.mean]),
+  });
+  return (
+    <Section title="Esforço x Retorno" sub="Quantas publicações cada rede recebeu e quanto Índice de Desempenho elas somaram no período">
+      <Panel title="Índice de Desempenho x quantidade de publicações" sub="Da esquerda para a direita, da rede com menor para a com maior índice total. Escalas logarítmicas. As linhas tracejadas marcam a mediana das redes exibidas (aparecem com 3 redes ou mais)." tools={<><ExportButtons table={exp} /><PngButton target={box} name="esforco-x-retorno" /></>}>
+        <Well><div ref={box}>
+          {rows.length ? (
+            <EffortScatter aria="Esforço e retorno por rede: Índice de Desempenho total e quantidade de publicações" median={med}
+              xLabel="Índice de Desempenho" yLabel="Quantidade de publicações" fmtX={fmtCompact} fmtY={fmtCompact}
+              points={rows.map((r) => ({
+                key: r.p, label: PLATFORM_BY_ID[r.p].name, x: r.total, y: r.posts,
+                tip: [['Publicações', fmtInt(r.posts)], ['Com índice', fmtInt(r.withIndex)], ['Índice total', `${fmtIdx(r.total)} pts`], ['Média por publicação', `${fmtIdx(r.mean)} pts`]],
+              }))} />
+          ) : <p className="small muted">Nenhuma rede do recorte tem índice no período.</p>}
+        </div></Well>
+        {missing.length > 0 && <p className="small muted" style={{ marginTop: 8 }}>Fora do gráfico, sem índice no recorte: {missing.join(', ')}.</p>}
+      </Panel>
     </Section>
   );
 }

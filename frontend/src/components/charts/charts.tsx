@@ -355,7 +355,7 @@ function logTicks(lo: number, hi: number): number[] {
 export function EffortScatter({ points, aria, xLabel, yLabel, median, fmtX, fmtY, height = 420 }: { points: EffortPoint[]; aria: string; xLabel: string; yLabel: string; median: { x: number; y: number } | null; fmtX: (v: number) => string; fmtY: (v: number) => string; height?: number }) {
   const [ref, W] = useWidth();
   const [hov, setHov] = useState<EffortPoint | null>(null);
-  const L = 66, R = 16, TOP = 30, B = 74, S = 22;
+  const L = 66, R = 16, TOP = 14, B = 50, S = 22;
   const domain = (vs: number[]) => {
     const lo = Math.log10(Math.min(...vs)), hi = Math.log10(Math.max(...vs));
     const pad = Math.max(0.2, (hi - lo) * 0.1);
@@ -385,10 +385,6 @@ export function EffortScatter({ points, aria, xLabel, yLabel, median, fmtX, fmtY
           <g>
             <line x1={px(median.x)} x2={px(median.x)} y1={TOP} y2={height - B} stroke="#48696f" strokeWidth={1.4} strokeDasharray="6 4" />
             <line x1={L} x2={W - R} y1={py(median.y)} y2={py(median.y)} stroke="#48696f" strokeWidth={1.4} strokeDasharray="6 4" />
-            <T x={L} y={16} size={11.5} weight={800} fill="#07333a">↖ Menos esforço, mais retorno</T>
-            <T x={W - R} y={16} anchor="end" size={11.5} weight={800} fill="#07333a">Mais esforço, mais retorno ↗</T>
-            <T x={L} y={height - B + 38} size={11.5} weight={800} fill="#6e898e">↙ Menos esforço, menos retorno</T>
-            <T x={W - R} y={height - B + 38} anchor="end" size={11.5} weight={800} fill="#6e898e">Mais esforço, menos retorno ↘</T>
           </g>
         )}
         <T x={(L + W - R) / 2} y={height - 8} anchor="middle" weight={700}>{xLabel}</T>

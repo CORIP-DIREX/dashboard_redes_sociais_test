@@ -104,7 +104,7 @@ function EffortSection() {
   return (
     <Section title="Esforço x Retorno" sub="Quantas publicações cada rede recebeu e quanto engajamento cada uma devolveu, em média">
       <Panel title="Publicações x engajamento por publicação" sub="Escalas logarítmicas. As linhas tracejadas marcam a mediana das redes exibidas (aparecem com 3 redes ou mais)." tools={<><ExportButtons table={exp} /><PngButton target={ref} name="esforco-x-retorno" /></>}>
-        <Well><div ref={ref}>
+        <Well><div ref={ref} style={{ width: '70%', margin: '0 auto' }}>
           {rows.length ? (
             <EffortScatter aria="Esforço e retorno por rede: publicações e engajamento médio por publicação" median={med}
               xLabel="Esforço: publicações no período" yLabel="Retorno: engajamento por publicação" fmtX={fmtCompact} fmtY={fmtAvg}

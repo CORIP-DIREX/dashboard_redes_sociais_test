@@ -1,3 +1,4 @@
+import { useState, type CSSProperties } from 'react';
 import { Info } from './ui/Info';
 import type { KpiResult } from '../domain/kpis';
 import { fmtCompact, fmtDeltaPP, fmtDeltaPct, fmtInt, fmtPct, ND } from '../domain/format';
@@ -72,22 +73,65 @@ const withInfo = (r: KpiResult) => FORMULA[r.def.id] ? <Info label={`Como ${r.de
 
 const miniDelta = (r: KpiResult) => (r.value === null || r.delta === null ? null : <small className={`k-delta ${deltaCls(r)}`}>{r.def.delta === 'pp' ? fmtDeltaPP(r.delta) : fmtDeltaPct(r.delta)}</small>);
 
-/** Cartão de seção: KPI principal em destaque, com a variação, e os indicadores de apoio à frente, sempre visíveis. */
-export function SectionCard({ main, others, title, principal }: { main: KpiResult; others: KpiResult[]; title: string; principal?: boolean }) {
+const COMPOSICAO: { id: string; color: string }[] = [{ id: 'likes', color: '#0e5a52' }, { id: 'comments', color: '#36c7a6' }, { id: 'shares', color: '#f5a623' }];
+
+/** De que é feito o engajamento: barra única repartida entre curtidas, comentários e compartilhamentos. */
+function Composition({ items }: { items: KpiResult[] }) {
+  const parts = COMPOSICAO.flatMap((c) => { const r = items.find((x) => x.def.id === c.id); return r && r.value ? [{ ...c, label: r.def.label, value: r.value }] : []; });
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  if (!total) return null;
   return (
-    <section className={`sec-card${principal ? ' hero' : ''}`} aria-label={title}>
-      <div className="sc-main">
-        <h4><span className="badge"><i className="dot" />{title}</span>{principal && <span className="pill req">KPI principal</span>}</h4>
-        <span className="small muted">{main.def.label}{withInfo(main)}</span>
-        <span className="big">{fmtKpi(main.value, main.def.fmt)}</span>
-        {main.value !== null && <span className={`k-delta ${deltaCls(main)}`}>{deltaTxt(main)}</span>}
-      </div>
-      <div className="sc-aux">
-        <span className="sc-aux-h">Indicadores de apoio</span>
-        <ul>
-          {others.map((r) => <li key={r.def.id} title={r.def.hint}><span>{r.def.label}{withInfo(r)}</span><span className="sc-v"><b>{fmtKpi(r.value, r.def.fmt)}</b>{miniDelta(r)}</span></li>)}
-        </ul>
-      </div>
-    </section>
+    <div className="sb-comp">
+      <span className="sb-drawer-h">De que é feito o engajamento</span>
+      <div className="sb-bar" aria-hidden>{parts.map((p) => <i key={p.id} style={{ flexGrow: p.value, background: p.color }} />)}</div>
+      <ul>{parts.map((p) => <li key={p.id}><i style={{ background: p.color }} />{p.label} <b>{fmtPct((p.value / total) * 100, 1)}</b></li>)}</ul>
+    </div>
+  );
+}
+
+export interface ScoreItem { id: string; title: string; principal?: boolean; main: KpiResult; others: KpiResult[] }
+
+/**
+ * Placar: os números principais lado a lado; os indicadores de apoio de cada um abrem numa gaveta abaixo da faixa
+ * (uma por vez). Se o indicador principal não tem dado, o primeiro de apoio com valor assume o destaque.
+ */
+export function ScoreBoard({ items }: { items: ScoreItem[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const cards = items.map((it) => {
+    if (it.main.value !== null) return it;
+    const alt = it.others.find((r) => r.value !== null);
+    return alt ? { ...it, main: alt, others: [it.main, ...it.others.filter((r) => r !== alt)] } : it;
+  });
+  const idx = cards.findIndex((c) => c.id === open);
+  const cur = idx >= 0 ? cards[idx] : null;
+  return (
+    <div className="sb">
+      {cards.map((c, i) => (
+        <section key={c.id} className={`sb-card${c.principal ? ' hero' : ''}${open === c.id ? ' open' : ''}`} style={{ '--o': i } as CSSProperties} aria-label={c.title}>
+          <h4><span><i className="dot" />{c.title}</span>{c.principal && <span className="sb-tag">KPI principal</span>}</h4>
+          <span className="sb-label">{c.main.def.label}{withInfo(c.main)}</span>
+          <span className="sb-big">{fmtKpi(c.main.value, c.main.def.fmt)}</span>
+          <span className={`k-delta ${deltaCls(c.main)}`}>{c.main.value === null ? 'Indisponível no recorte' : c.main.delta === null ? '\u00a0' : deltaTxt(c.main)}</span>
+          <button type="button" className="sb-toggle" aria-expanded={open === c.id} aria-controls="sb-drawer" onClick={() => setOpen(open === c.id ? null : c.id)}>
+            {open === c.id ? 'Recolher' : `Ver ${c.others.length} ${c.others.length === 1 ? 'indicador' : 'indicadores'}`}<span className="sb-chev" aria-hidden>▾</span>
+          </button>
+        </section>
+      ))}
+      {cur && (
+        <div key={cur.id} id="sb-drawer" className="sb-drawer" style={{ '--o': idx } as CSSProperties} role="region" aria-label={`Indicadores de apoio: ${cur.title}`}>
+          <span className="sb-drawer-h">{cur.title} · indicadores de apoio</span>
+          <ul className="sb-tiles">
+            {cur.others.map((r) => (
+              <li key={r.def.id} title={r.def.hint}>
+                <span>{r.def.label}{withInfo(r)}</span>
+                <b>{fmtKpi(r.value, r.def.fmt)}</b>
+                {miniDelta(r)}
+              </li>
+            ))}
+          </ul>
+          <Composition items={cur.others} />
+        </div>
+      )}
+    </div>
   );
 }

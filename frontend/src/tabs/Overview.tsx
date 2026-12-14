@@ -6,7 +6,7 @@ import { prevRange, rangeLen } from '../domain/dates';
 import { fmtCompact, fmtDeltaPP, fmtDeltaPct, fmtInt, fmtPct, fmtShare, ND } from '../domain/format';
 import { useStore } from '../state/store';
 import { Section, Panel, Well, Note, Select, ExportButtons, DataTable, PlatformBadge, type Col } from '../components/ui/ui';
-import { KpiLite, SectionCard, fmtKpi } from '../components/Kpi';
+import { ScoreBoard, fmtKpi } from '../components/Kpi';
 import { describeSection, SECTIONS, type NetRow } from '../domain/narrative';
 import { EffortScatter, HBars, LineChart, Legend, PngButton } from '../components/charts/charts';
 import { bucketValues, makeBuckets, type Granularity } from '../domain/series';
@@ -35,8 +35,8 @@ export function Overview() {
     <div className="stack">
       <Section title="Resumo de Métricas">
         {!hasFollowers && <Note>Audiência (seguidores, novos, perdas e saldo) aparece como n/d: a planilha atual traz essas colunas vazias ou quase vazias. Veja “Limitações da base” em Metodologia.</Note>}
-        <div className="sec-grid" style={{ marginTop: hasFollowers ? 0 : 12 }}>
-          {SECTIONS.map((c) => <SectionCard key={c.id} title={SHORT[c.id]} principal={c.id === 'interacoes'} main={kpis[c.main]} others={c.others.map((id) => kpis[id])} />)}
+        <div style={{ marginTop: hasFollowers ? 0 : 12 }}>
+          <ScoreBoard items={SECTIONS.map((c) => ({ id: c.id, title: SHORT[c.id], principal: c.id === 'interacoes', main: kpis[c.main], others: c.others.map((id) => kpis[id]) }))} />
         </div>
       </Section>
 

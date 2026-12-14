@@ -93,23 +93,23 @@ function EffortSection() {
     });
     // a escala logarítmica não comporta zero: rede sem publicação ou sem engajamento fica fora e é citada
     const ok = (r: (typeof all)[number]) => !!r.posts && !!r.perPost;
-    return { rows: all.filter(ok).map((r) => ({ ...r, posts: r.posts!, eng: r.eng!, perPost: r.perPost! })), missing: all.filter((r) => !ok(r)).map((r) => PLATFORM_BY_ID[r.p].name) };
+    return { rows: all.filter(ok).map((r) => ({ ...r, posts: r.posts!, eng: r.eng!, perPost: r.perPost! })).sort((a, b) => a.eng - b.eng), missing: all.filter((r) => !ok(r)).map((r) => PLATFORM_BY_ID[r.p].name) };
   }, [ds, sel, range]);
-  const med = rows.length >= 3 ? { x: median(rows.map((r) => r.posts))!, y: median(rows.map((r) => r.perPost))! } : null;
+  const med = rows.length >= 3 ? { x: median(rows.map((r) => r.eng))!, y: median(rows.map((r) => r.posts))! } : null;
   const fmtAvg = (v: number) => (v >= 100 ? fmtCompact(v) : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
   const exp = (): Table => ({
     name: 'esforco-x-retorno', headers: ['Rede', 'Publicações (esforço)', 'Publicações com engajamento', 'Engajamento total', 'Engajamento médio por publicação (retorno)'],
     rows: rows.map((r) => [PLATFORM_BY_ID[r.p].name, r.posts, r.withEng, r.eng, r.perPost]),
   });
   return (
-    <Section title="Esforço x Retorno" sub="Quantas publicações cada rede recebeu e quanto engajamento cada uma devolveu, em média">
-      <Panel title="Publicações x engajamento por publicação" sub="Escalas logarítmicas. As linhas tracejadas marcam a mediana das redes exibidas (aparecem com 3 redes ou mais)." tools={<><ExportButtons table={exp} /><PngButton target={ref} name="esforco-x-retorno" /></>}>
-        <Well><div ref={ref} style={{ width: '70%', margin: '0 auto' }}>
+    <Section title="Esforço x Retorno" sub="Quantas publicações cada rede recebeu e quanto engajamento elas geraram no período">
+      <Panel title="Engajamento x quantidade de publicações" sub="Da esquerda para a direita, da rede com menos para a com mais engajamento. Escalas logarítmicas. As linhas tracejadas marcam a mediana das redes exibidas (aparecem com 3 redes ou mais)." tools={<><ExportButtons table={exp} /><PngButton target={ref} name="esforco-x-retorno" /></>}>
+        <Well><div ref={ref}>
           {rows.length ? (
-            <EffortScatter aria="Esforço e retorno por rede: publicações e engajamento médio por publicação" median={med}
-              xLabel="Esforço: publicações no período" yLabel="Retorno: engajamento por publicação" fmtX={fmtCompact} fmtY={fmtAvg}
+            <EffortScatter aria="Esforço e retorno por rede: engajamento total e quantidade de publicações" median={med}
+              xLabel="Engajamento" yLabel="Quantidade de publicações" fmtX={fmtCompact} fmtY={fmtCompact}
               points={rows.map((r) => ({
-                key: r.p, label: PLATFORM_BY_ID[r.p].name, x: r.posts, y: r.perPost,
+                key: r.p, label: PLATFORM_BY_ID[r.p].name, x: r.eng, y: r.posts,
                 tip: [['Publicações', fmtInt(r.posts)], ['Com engajamento', fmtInt(r.withEng)], ['Engajamento total', fmtCompact(r.eng)], ['Média por publicação', fmtAvg(r.perPost)]],
               }))} />
           ) : <p className="small muted">Nenhuma rede do recorte tem engajamento no período.</p>}

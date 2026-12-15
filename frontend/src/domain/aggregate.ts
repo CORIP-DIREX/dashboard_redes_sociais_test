@@ -30,11 +30,11 @@ export type ErBase = 'views' | 'impressions';
 type SeriesKey =
   | 'views' | 'impressions' | 'likes' | 'comments' | 'shares' | 'saves' | 'clicks'
   | 'posts' | 'postsViews' | 'postsImpr' | 'postsEng' | 'engagement' | 'erNum' | 'erDen'
-  | 'followers' | 'newF' | 'lostF' | 'net';
+  | 'followers' | 'newF' | 'lostF' | 'net' | 'netDays';
 
 /** dias sem coleta em que o último valor de seguidores ainda vale como "atual" */
 const FOLLOWER_CARRY_DAYS = 3;
-const KEYS: SeriesKey[] = ['views', 'impressions', 'likes', 'comments', 'shares', 'saves', 'clicks', 'posts', 'postsViews', 'postsImpr', 'postsEng', 'engagement', 'erNum', 'erDen', 'followers', 'newF', 'lostF', 'net'];
+const KEYS: SeriesKey[] = ['views', 'impressions', 'likes', 'comments', 'shares', 'saves', 'clicks', 'posts', 'postsViews', 'postsImpr', 'postsEng', 'engagement', 'erNum', 'erDen', 'followers', 'newF', 'lostF', 'net', 'netDays'];
 
 export interface DailyTable {
   sel: Selection;
@@ -43,6 +43,8 @@ export interface DailyTable {
   erPlatforms: PlatformId[];
   s: Record<SeriesKey, Float64Array>;
   cum: Record<SeriesKey, Float64Array>;
+  /** saldo líquido e base de seguidores no início da janela [a,b], rede a rede (null = sem saldo na janela) */
+  netGrowth: (a: number, b: number) => { net: number; base: number } | null;
   /** soma no intervalo [a,b] (inclusive) */
   sum: (k: SeriesKey, a: number, b: number) => number;
 }
@@ -115,11 +117,15 @@ export function buildTable(ds: Dataset, sel: Selection): DailyTable {
   // de até FOLLOWER_CARRY_DAYS dias sem coleta (para a soma entre redes não cair por uma falha pontual).
   // Saldo/crescimento ficam indisponíveis até haver pelo menos 1 semana de registro (decisão da equipe).
   const byNet = new Map<string, Map<number, number>>();
+  const recs = new Map<PlatformId, { d: number; f: number; g: number | null }[]>();
   for (const f of ds.followersDaily) {
     if (!plats.has(f.platform)) continue;
     const d = dayOf(f.date);
     if (d < 0 || d >= DAYS) continue;
     (byNet.get(f.platform) ?? byNet.set(f.platform, new Map()).get(f.platform)!).set(d, f.followers);
+    (recs.get(f.platform) ?? recs.set(f.platform, []).get(f.platform)!).push({ d, f: f.followers, g: f.gain });
+    // saldo diário informado pelo registro (contra o dia anterior); dia sem D-1 não tem saldo
+    if (f.gain !== null) { s.net[d] += f.gain; s.netDays[d] += 1; }
   }
   byNet.forEach((m) => {
     const first = Math.min(...m.keys());
@@ -136,7 +142,20 @@ export function buildTable(ds: Dataset, sel: Selection): DailyTable {
     return [k, c];
   })) as Record<SeriesKey, Float64Array>;
   const sum = (k: SeriesKey, a: number, b: number) => cum[k][Math.min(DAYS, b + 1)] - cum[k][Math.max(0, a)];
-  const t: DailyTable = { sel, platforms, erBase, erPlatforms, s, cum, sum };
+  // Saldo e base por rede: a base é o número de seguidores no dia anterior ao primeiro saldo da rede na janela,
+  // para que o crescimento (saldo ÷ base) compare o mesmo período de cada rede mesmo com registros de tamanhos diferentes.
+  const netGrowth = (a: number, b: number) => {
+    let net = 0, base = 0, any = false;
+    recs.forEach((rs) => {
+      const g = rs.filter((r) => r.g !== null && r.d >= a && r.d <= b).sort((x, y) => x.d - y.d);
+      if (!g.length) return;
+      any = true;
+      net += g.reduce((acc, r) => acc + (r.g as number), 0);
+      base += g[0].f - (g[0].g as number);
+    });
+    return any ? { net, base } : null;
+  };
+  const t: DailyTable = { sel, platforms, erBase, erPlatforms, s, cum, sum, netGrowth };
   m.set(key, t);
   return t;
 }

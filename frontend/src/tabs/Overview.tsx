@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { PLATFORMS, PLATFORM_BY_ID } from '../data/catalog';
 import { buildTable, activePlatforms } from '../domain/aggregate';
 import { computeKpi, evalKpi, KPI_BY_ID, KPI_DEFS, principalId, type KpiId } from '../domain/kpis';
-import { prevRange, rangeLen } from '../domain/dates';
+import { dayOf, fmtDM, prevRange, rangeLen } from '../domain/dates';
 import { fmtCompact, fmtDeltaPP, fmtDeltaPct, fmtInt, fmtPct, fmtShare, ND } from '../domain/format';
 import { useStore } from '../state/store';
 import { Section, Panel, Well, Note, Select, ExportButtons, DataTable, PlatformBadge, type Col } from '../components/ui/ui';
@@ -29,6 +29,20 @@ export function Overview() {
     const r = computeKpi(ds, { ...sel, platforms: [p] }, c.main, range, prev, benchDays, false);
     return { name: PLATFORM_BY_ID[p].name, value: r.value, delta: r.delta };
   })])) as Record<string, NetRow[]>, [ds, sel, range, prev.start, benchDays, plats.join()]);
+  // quanto registro próprio de seguidores existe no recorte (base do saldo e do crescimento)
+  const folNote = useMemo(() => {
+    const by = new Map<string, Set<string>>();
+    ds.followersDaily.forEach((f) => {
+      const d = dayOf(f.date);
+      if (d < range.start || d > range.end || !plats.includes(f.platform)) return;
+      (by.get(f.platform) ?? by.set(f.platform, new Set()).get(f.platform)!).add(f.date);
+    });
+    const all = [...by.values()].flatMap((s) => [...s]).sort();
+    if (!all.length) return undefined;
+    const days = Math.max(...[...by.values()].map((s) => s.size));
+    const shorter = [...by.entries()].filter(([, s]) => s.size < days).map(([p, s]) => `${PLATFORM_BY_ID[p as PlatformId].name} (${s.size} ${s.size === 1 ? 'dia' : 'dias'})`);
+    return `Saldo e crescimento usam o registro próprio de seguidores: ${days} dias (${fmtDM(dayOf(all[0]))} a ${fmtDM(dayOf(all[all.length - 1]))}). O crescimento compara o saldo com os seguidores no início do registro de cada rede.${shorter.length ? ` Registro menor: ${shorter.join(', ')}.` : ''}`;
+  }, [ds, range.start, range.end, plats.join()]);
   const SHORT: Record<string, string> = { audiencia: 'Audiência', distribuicao: 'Visualizações', interacoes: 'Engajamento', eficiencia: 'Eficiência' };
 
   return (
@@ -36,7 +50,7 @@ export function Overview() {
       <Section title="Resumo de Métricas">
         {!hasFollowers && <Note>Audiência (seguidores, novos, perdas e saldo) aparece como n/d: a planilha atual traz essas colunas vazias ou quase vazias. Veja “Limitações da base” em Metodologia.</Note>}
         <div style={{ marginTop: hasFollowers ? 0 : 12 }}>
-          <ScoreBoard items={SECTIONS.map((c) => ({ id: c.id, title: SHORT[c.id], principal: c.id === 'interacoes', main: kpis[c.main], others: c.others.map((id) => kpis[id]) }))} />
+          <ScoreBoard items={SECTIONS.map((c) => ({ id: c.id, title: SHORT[c.id], principal: c.id === 'interacoes', main: kpis[c.main], others: c.others.map((id) => kpis[id]), note: c.id === 'audiencia' ? folNote : undefined }))} />
         </div>
       </Section>
 

@@ -28,8 +28,8 @@ export interface KpiDef {
 
 const av = (k: AvailKey) => (p: PlatformId) => PLATFORM_BY_ID[p].available[k];
 const fol = (p: PlatformId) => PLATFORM_BY_ID[p].hasFollowers;
-/** Saldo e crescimento só entram com pelo menos 1 semana de registro diário (decisão da equipe, dez/2026); até lá ficam n/d, nunca zero. */
-const SALDO_DISPONIVEL = false;
+/** Saldo e crescimento vêm do registro diário próprio de seguidores (7 dias desde 08/12/2026, mínimo definido pela equipe). Sem saldo na janela, ficam n/d, nunca zero. */
+const SALDO_DISPONIVEL = true;
 const folSaldo = (p: PlatformId) => SALDO_DISPONIVEL && fol(p);
 
 export const KPI_DEFS: KpiDef[] = [
@@ -65,8 +65,8 @@ export function evalKpi(id: KpiId, t: DailyTable, a: number, b: number): number 
     case 'followers': return t.s.followers[Math.min(b, LAST_DAY)] || null;
     case 'newF': return S('newF');
     case 'lost': return S('lostF');
-    case 'net': return S('net');
-    case 'growth': { const start = a > 0 ? t.s.followers[a - 1] : t.s.followers[0] - t.s.net[0]; return div(S('net'), start) === null ? null : (S('net') / start) * 100; }
+    case 'net': return S('netDays') ? S('net') : null;
+    case 'growth': { const g = t.netGrowth(a, b); return g === null ? null : div(g.net, g.base) === null ? null : (g.net / g.base) * 100; }
     // sem nenhuma publicação com a métrica no recorte = indisponível (n/d), não zero
     case 'views': return S('postsViews') ? S('views') : null;
     case 'impressions': return S('postsImpr') ? S('impressions') : null;

@@ -89,7 +89,10 @@ function Composition({ items }: { items: KpiResult[] }) {
   );
 }
 
-export interface ScoreItem { id: string; title: string; principal?: boolean; main: KpiResult; others: KpiResult[] }
+export interface ScoreItem { id: string; title: string; principal?: boolean; main: KpiResult; others: KpiResult[]; note?: string }
+
+/** saldo mostra o sinal: +4,6 mil / -1.200 */
+const show = (r: KpiResult) => (r.def.id === 'net' && r.value !== null && r.value > 0 ? '+' : '') + fmtKpi(r.value, r.def.fmt);
 
 /**
  * Placar: os números principais lado a lado; os indicadores de apoio de cada um abrem numa gaveta abaixo da faixa
@@ -110,7 +113,7 @@ export function ScoreBoard({ items }: { items: ScoreItem[] }) {
         <section key={c.id} className={`sb-card${c.principal ? ' hero' : ''}${open === c.id ? ' open' : ''}`} style={{ '--o': i } as CSSProperties} aria-label={c.title}>
           <h4><span><i className="dot" />{c.title}</span>{c.principal && <span className="sb-tag">KPI principal</span>}</h4>
           <span className="sb-label">{c.main.def.label}{withInfo(c.main)}</span>
-          <span className="sb-big">{fmtKpi(c.main.value, c.main.def.fmt)}</span>
+          <span className="sb-big">{show(c.main)}</span>
           <span className={`k-delta ${deltaCls(c.main)}`}>{c.main.value === null ? 'Indisponível no recorte' : c.main.delta === null ? '\u00a0' : deltaTxt(c.main)}</span>
           <button type="button" className="sb-toggle" aria-expanded={open === c.id} aria-controls="sb-drawer" onClick={() => setOpen(open === c.id ? null : c.id)}>
             {open === c.id ? 'Recolher' : `Ver ${c.others.length} ${c.others.length === 1 ? 'indicador' : 'indicadores'}`}<span className="sb-chev" aria-hidden>▾</span>
@@ -124,12 +127,13 @@ export function ScoreBoard({ items }: { items: ScoreItem[] }) {
             {cur.others.map((r) => (
               <li key={r.def.id} title={r.def.hint}>
                 <span>{r.def.label}{withInfo(r)}</span>
-                <b>{fmtKpi(r.value, r.def.fmt)}</b>
+                <b>{show(r)}</b>
                 {miniDelta(r)}
               </li>
             ))}
           </ul>
           <Composition items={cur.others} />
+          {cur.note && <p className="small muted sb-note">{cur.note}</p>}
         </div>
       )}
     </div>

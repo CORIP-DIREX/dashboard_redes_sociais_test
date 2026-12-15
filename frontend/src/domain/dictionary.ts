@@ -2,7 +2,7 @@ export interface DictRow { metric: string; definition: string; unit: string; sou
 
 /** Indicadores calculados no front (as métricas-base vêm do dicionário do pipeline). */
 export const DICTIONARY: DictRow[] = [
-  { metric: 'Crescimento de seguidores', definition: 'Saldo líquido ÷ seguidores no início do período × 100.', unit: '%', source: 'resumo diário', denominator: 'Seguidores no início', aggregation: 'Razão de somas; só com seguidores disponíveis.' },
+  { metric: 'Crescimento de seguidores', definition: 'Saldo líquido ÷ seguidores no início do período × 100.', unit: '%', source: 'registro diário de seguidores', denominator: 'Seguidores no início da janela de cada rede', aggregation: 'Razão de somas (saldo ÷ base), rede a rede, só nos dias com registro.' },
   { metric: 'Visualizações/Seguidores', definition: 'Visualizações médias por publicação ÷ seguidores no fim do período × 100.', unit: '%', source: 'publicações + seguidores', denominator: 'Seguidores no fim', aggregation: 'Só com seguidores disponíveis.' },
   { metric: 'Médias por publicação', definition: 'Total da métrica ÷ publicações com a métrica disponível.', unit: 'conforme a métrica', source: 'publicações', denominator: 'Publicações com a métrica', aggregation: 'Razão de somas.' },
   { metric: 'Mediana por publicação', definition: 'Valor central das publicações do período (evita distorção por mudança de frequência).', unit: 'conforme a métrica', source: 'publicações', denominator: 'Publicações com a métrica disponível', aggregation: 'Mediana.' },

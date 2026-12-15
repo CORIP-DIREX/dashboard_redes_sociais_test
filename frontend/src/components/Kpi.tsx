@@ -91,6 +91,9 @@ function Composition({ items }: { items: KpiResult[] }) {
 
 export interface ScoreItem { id: string; title: string; principal?: boolean; main: KpiResult; others: KpiResult[]; note?: string }
 
+/** saldo de seguidores é lido como ganho ou perda no período */
+const saldo = (r: KpiResult) => (r.def.id !== 'net' || r.value === null ? null : r.value > 0 ? { cls: 'up', txt: '▲ Ganho no período' } : r.value < 0 ? { cls: 'down', txt: '▼ Perda no período' } : { cls: 'flat', txt: '● Sem variação no período' });
+
 /** saldo mostra o sinal: +4,6 mil / -1.200 */
 const show = (r: KpiResult) => (r.def.id === 'net' && r.value !== null && r.value > 0 ? '+' : '') + fmtKpi(r.value, r.def.fmt);
 
@@ -114,7 +117,7 @@ export function ScoreBoard({ items }: { items: ScoreItem[] }) {
           <h4><span><i className="dot" />{c.title}</span>{c.principal && <span className="sb-tag">KPI principal</span>}</h4>
           <span className="sb-label">{c.main.def.label}{withInfo(c.main)}</span>
           <span className="sb-big">{show(c.main)}</span>
-          <span className={`k-delta ${deltaCls(c.main)}`}>{c.main.value === null ? 'Indisponível no recorte' : c.main.delta === null ? '\u00a0' : deltaTxt(c.main)}</span>
+          <span className={`k-delta ${saldo(c.main) ? saldo(c.main)!.cls : deltaCls(c.main)}`}>{c.main.value === null ? 'Indisponível no recorte' : saldo(c.main) ? `${saldo(c.main)!.txt}${c.main.delta === null ? '' : ` · ${deltaTxt(c.main)}`}` : c.main.delta === null ? '\u00a0' : deltaTxt(c.main)}</span>
           <button type="button" className="sb-toggle" aria-expanded={open === c.id} aria-controls="sb-drawer" onClick={() => setOpen(open === c.id ? null : c.id)}>
             {open === c.id ? 'Recolher' : `Ver ${c.others.length} ${c.others.length === 1 ? 'indicador' : 'indicadores'}`}<span className="sb-chev" aria-hidden>▾</span>
           </button>

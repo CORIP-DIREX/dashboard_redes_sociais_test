@@ -36,7 +36,7 @@ export const KPI_DEFS: KpiDef[] = [
   { id: 'followers', label: 'Seguidores atuais', group: 'audiencia', fmt: 'compact', delta: 'pct', stock: true, accountLevel: true, covers: fol, hint: 'Soma de vínculos de seguimento, não de pessoas únicas.' },
   { id: 'newF', label: 'Novos seguidores', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: (p) => PLATFORM_BY_ID[p].hasNewFollowers },
   { id: 'lost', label: 'Perdas de seguidores', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: (p) => PLATFORM_BY_ID[p].hasLost },
-  { id: 'net', label: 'Saldo líquido', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: folSaldo },
+  { id: 'net', label: 'Saldo de seguidores', group: 'audiencia', fmt: 'compact', delta: 'pct', accountLevel: true, covers: folSaldo },
   { id: 'growth', label: 'Crescimento de seguidores', group: 'audiencia', fmt: 'pct', delta: 'pp', accountLevel: true, covers: folSaldo },
   { id: 'views', label: 'Visualizações', group: 'distribuicao', fmt: 'compact', delta: 'pct', covers: av('views'), hint: "Coluna 'Mtrc - Alcance' da planilha, que equivale a visualizações. Somadas entre redes não representam audiência única." },
   { id: 'impressions', label: 'Impressões', group: 'distribuicao', fmt: 'compact', delta: 'pct', covers: av('impressions') },

@@ -21,25 +21,16 @@ const monthsLabels = () => Array.from({ length: 12 }, (_, m) => { const d = new 
 const pct = (v: number) => fmtShare(v);
 const dias = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
-/** Blocos previstos para a aba (proposta §11, etapa 3) que dependem de fonte demográfica. */
-const PLANNED: { title: string; text: string }[] = [
-  { title: 'Faixa etária, gênero e localização', text: 'Perfil por rede e por tipo de público, com mapa por UF.' },
-  { title: 'Seguidores × alcançadas × engajadas', text: 'Comparação de públicos diferentes, sem tratá-los como equivalentes.' },
-  { title: 'Evolução do perfil', text: 'Composição etária dos seguidores mês a mês e audiência nova × recorrente.' },
-  { title: 'Horários de atividade', text: 'Mapa de calor por dia da semana e hora, como hipótese de planejamento editorial.' },
-  { title: 'Público × formato de conteúdo', text: 'Só onde a fonte entrega demografia no nível da publicação (Instagram e TikTok); nunca inferida do perfil.' },
-];
 const monthLabel = (m: string) => `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtInt(Math.abs(v))}`;
 const prevMonth = (m: string) => { const y = Number(m.slice(0, 4)), n = Number(m.slice(5)); return n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, '0')}`; };
 
 /**
- * Aba Público sem fonte demográfica (etapa 3 da proposta): mostra o que existe hoje, o registro mensal
- * de seguidores por rede, e lista o que a aba trará quando houver demografia. Nada é estimado.
+ * Aba Público sem fonte demográfica (etapa 3 da proposta): mostra só o que existe hoje, o registro
+ * mensal de seguidores por rede. Os blocos demográficos previstos estão no CLAUDE.md (pendências).
  */
 export function AudienceUnavailable() {
   const { ds, state } = useStore();
-  const lim = ds.meta.limitations.find((l) => /p[úu]blico/i.test(l));
   const act = activePlatforms(state.sel);
   const byNet = new Map<PlatformId, FollowerMonth[]>();
   for (const f of ds.followersMonthly) if (PLATFORM_BY_ID[f.platform]) (byNet.get(f.platform) ?? byNet.set(f.platform, []).get(f.platform)!).push(f);
@@ -104,16 +95,6 @@ export function AudienceUnavailable() {
         )}
       </Section>
 
-      <Section title="Perfil demográfico e comportamento" sub="Indisponível: depende de nova fonte (etapa 3 da proposta)">
-        <div className="grid g2">
-          {PLANNED.map((b) => (
-            <Panel light key={b.title} title={<>{b.title} <span className="pill validar">Indisponível</span></>}>
-              <p className="small muted">{b.text}</p>
-            </Panel>
-          ))}
-        </div>
-        <p className="small muted" style={{ marginTop: 12 }}>Nada é estimado nem inferido a partir de outros dados.{lim ? ` Limitação registrada pelo pipeline: ${lim}` : ''} Quando a fonte existir, o pipeline publicará um arquivo de público em <code>docs/dados/</code> e estes blocos passarão a exibir os gráficos (já implementados).</p>
-      </Section>
     </div>
   );
 }

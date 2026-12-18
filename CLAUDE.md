@@ -154,6 +154,18 @@ Fluxo: `etl-pipeline` constrói → `revisor-etl` audita → `orquestrador-prefe
 2. **Inteligência editorial**: rankings, matriz tema × formato, comparação por rede, picos com anotações, exportação.
 3. **Aprofundamento**: público (nova fonte), retenção de vídeo, vínculo entre versões da mesma pauta, alertas de desvio.
 
+### Pendência futura: aba Público (blocos demográficos)
+
+Hoje a aba mostra só o registro mensal de seguidores por rede (`AudienceUnavailable` em `frontend/src/tabs/Audience.tsx`, dados de `seguidores_mensais.json`). Os blocos abaixo (proposta §11) foram **retirados da tela** por falta de fonte demográfica e voltam quando ela existir. Os gráficos já estão implementados em `Audience()` no mesmo arquivo e passam a valer quando `meta.hasAudience` for verdadeiro (hoje fixo em `false` em `frontend/src/data/source.ts`); falta o pipeline publicar o arquivo de público e o `source.ts` lê-lo.
+
+1. **Faixa etária, gênero e localização**: perfil por rede e por tipo de público, com mapa por UF.
+2. **Seguidores × alcançadas × engajadas**: comparação de públicos diferentes, sem tratá-los como equivalentes.
+3. **Evolução do perfil**: composição etária dos seguidores mês a mês e audiência nova × recorrente.
+4. **Horários de atividade**: mapa de calor por dia da semana e hora, como hipótese de planejamento editorial.
+5. **Público × formato de conteúdo**: só onde a fonte entrega demografia no nível da publicação (Instagram e TikTok); nunca inferida da demografia do perfil.
+
+Regras: nada é estimado nem inferido de outros dados; percentuais de redes diferentes não são somados; checar as regras institucionais de privacidade antes de publicar demografia desagregada.
+
 ## Ambiente
 
 Windows, PowerShell. Python 3.14 com ambiente virtual em `.venv/` (não versionado). Dependências em `requirements.txt`; versões exatas testadas em `requirements.lock.txt`.

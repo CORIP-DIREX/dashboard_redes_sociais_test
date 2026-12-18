@@ -93,23 +93,30 @@ def _ler_csv(conteudo: bytes) -> tuple[list[str], pd.DataFrame]:
     `linha_planilha` é a linha real na aba: um registro do CSV = uma linha (quebras de linha
     dentro da descrição vêm entre aspas). Aqui "NA", "null" etc. continuam texto: só o vazio é nulo.
     """
-    leitor = csv.reader(io.StringIO(conteudo.decode("utf-8-sig"), newline=""), strict=True)
+    # decodifica e lê em fluxo, guardando só as colunas do mapa: o arquivo inteiro como texto
+    # (até 4 bytes por caractere, por causa dos emojis) estourava a memória em máquina cheia
+    texto = io.TextIOWrapper(io.BytesIO(conteudo), encoding="utf-8-sig", newline="")
+    leitor = csv.reader(texto, strict=True)
     try:
-        linhas = list(leitor)
+        primeira = next(leitor, None)
+        if primeira is None:
+            raise ErroColeta("O CSV exportado veio vazio.")
+        cabecalho = [c.strip() for c in primeira]
+        posicoes = _resolver_colunas(cabecalho)
+        n_colunas = len(cabecalho)
+        colunas: dict[str, list[str]] = {nome: [] for nome in posicoes}
+        destinos = [(colunas[nome], i) for nome, i in posicoes.items()]
+        for numero, linha in enumerate(leitor, start=2):
+            if len(linha) != n_colunas:
+                raise ErroColeta(
+                    f"CSV exportado incompleto: a linha {numero} tem {len(linha)} colunas, "
+                    f"esperadas {n_colunas}."
+                )
+            for valores, i in destinos:
+                valores.append(linha[i])
     except csv.Error as erro:  # ex.: arquivo cortado no meio de um campo entre aspas
         raise ErroColeta(f"CSV exportado inválido ou incompleto: {erro}.") from erro
-    if not linhas:
-        raise ErroColeta("O CSV exportado veio vazio.")
-    cabecalho = [c.strip() for c in linhas[0]]
-    posicoes = _resolver_colunas(cabecalho)
-    n_colunas = len(cabecalho)
-    for numero, linha in enumerate(linhas[1:], start=2):
-        if len(linha) != n_colunas:
-            raise ErroColeta(
-                f"CSV exportado incompleto: a linha {numero} tem {len(linha)} colunas, "
-                f"esperadas {n_colunas}."
-            )
-    df = pd.DataFrame({nome: [linha[i] for linha in linhas[1:]] for nome, i in posicoes.items()})
+    df = pd.DataFrame(colunas)
     df.insert(0, "linha_planilha", range(2, 2 + len(df)))
     return cabecalho, df
 

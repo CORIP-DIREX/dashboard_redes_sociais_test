@@ -229,7 +229,7 @@ function NetworkKpis() {
   const net = plats.includes(selNet) ? selNet : plats[0];
   const refB = useRef<HTMLDivElement>(null);
   const [allNets, setAllNets] = useState(false);
-  const [openNets, setOpenNets] = useState<PlatformId[]>([]);
+  const [detailsOpen, setDetailsOpen] = useState(false); // um só estado: abrir um detalhe abre todos
   const { benchDays } = state;
   const prev = prevRange(range);
   const cards = plats.map((p) => {
@@ -255,7 +255,7 @@ function NetworkKpis() {
       <div className="net-kpi-grid">
         {(allNets ? cards : cards.slice(0, 4)).map((c) => {
           const b = c.main.bench, def = c.main.def, info = PLATFORM_BY_ID[c.p];
-          const open = openNets.includes(c.p);
+          const open = detailsOpen;
           return (
             <div key={c.p} className={`plat-card${net === c.p ? ' sel' : ''}${open ? ' open' : ''}`} style={{ borderTopColor: info.color }}>
               <button type="button" className="pc-select" onClick={() => setSelNet(c.p)} aria-pressed={net === c.p} title="Ver a faixa de referência desta rede">
@@ -267,7 +267,7 @@ function NetworkKpis() {
                   <span className="muted">Seguidores</span> <b>{c.followers === null ? ND : fmtCompact(c.followers)}</b>
                 </span>
               </button>
-              <button type="button" className="pc-toggle" aria-expanded={open} onClick={() => setOpenNets((o) => (o.includes(c.p) ? o.filter((x) => x !== c.p) : [...o, c.p]))}>
+              <button type="button" className="pc-toggle" aria-expanded={open} onClick={() => setDetailsOpen((o) => !o)}>
                 {open ? 'Ocultar detalhes' : 'Ver detalhes'} <span aria-hidden>{open ? '▴' : '▾'}</span>
               </button>
               {open && (
@@ -289,7 +289,7 @@ function NetworkKpis() {
       {cards.length > 4 && (
         <div className="more-nets">
           <button type="button" className="btn" aria-expanded={allNets} onClick={() => setAllNets(!allNets)}>{allNets ? 'Ver menos redes ▴' : `Ver mais redes (${cards.length - 4}) ▾`}</button>
-          <button type="button" className="btn" onClick={() => setOpenNets(openNets.length ? [] : (allNets ? cards : cards.slice(0, 4)).map((c) => c.p))}>{openNets.length ? 'Recolher todos os detalhes' : 'Expandir todos os detalhes'}</button>
+          <button type="button" className="btn" onClick={() => setDetailsOpen((o) => !o)}>{detailsOpen ? 'Recolher todos os detalhes' : 'Expandir todos os detalhes'}</button>
         </div>
       )}
       {net && wk && kpi && (

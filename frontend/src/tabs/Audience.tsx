@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { PLATFORMS, PLATFORM_BY_ID, FORMAT_BY_ID } from '../data/catalog';
 import { useStore } from '../state/store';
-import { AGE_BANDS, GENDERS, type AudienceKind, type FormatId, type PlatformAudience, type PlatformId } from '../types';
+import { AGE_BANDS, GENDERS, type AudienceKind, type FollowerMonth, type FormatId, type PlatformAudience, type PlatformId } from '../types';
 import { Section, Panel, Well, Note, Select, Segmented, ExportButtons, PlatformBadge, Empty } from '../components/ui/ui';
-import { ActivityHeat, Columns, HBars, PngButton, StackedBars, StackedColumns, SwatchLegend, BrazilMap } from '../components/charts/charts';
+import { ActivityHeat, Columns, HBars, LineChart, PngButton, StackedBars, StackedColumns, SwatchLegend, BrazilMap } from '../components/charts/charts';
 import { AGE_COLORS, GENDER_COLORS } from '../components/charts/scale';
-import { fmtShare } from '../domain/format';
+import { fmtShare, fmtInt, fmtCompact, fmtDeltaPct, ND } from '../domain/format';
 import { START } from '../domain/dates';
 import { activePlatforms } from '../domain/aggregate';
 import type { Table } from '../utils/export';
@@ -21,18 +21,98 @@ const monthsLabels = () => Array.from({ length: 12 }, (_, m) => { const d = new 
 const pct = (v: number) => fmtShare(v);
 const dias = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
-/** Estado exibido enquanto não houver fonte demográfica (etapa 3 da proposta). */
+/** Blocos previstos para a aba (proposta §11, etapa 3) que dependem de fonte demográfica. */
+const PLANNED: { title: string; text: string }[] = [
+  { title: 'Faixa etária, gênero e localização', text: 'Perfil por rede e por tipo de público, com mapa por UF.' },
+  { title: 'Seguidores × alcançadas × engajadas', text: 'Comparação de públicos diferentes, sem tratá-los como equivalentes.' },
+  { title: 'Evolução do perfil', text: 'Composição etária dos seguidores mês a mês e audiência nova × recorrente.' },
+  { title: 'Horários de atividade', text: 'Mapa de calor por dia da semana e hora, como hipótese de planejamento editorial.' },
+  { title: 'Público × formato de conteúdo', text: 'Só onde a fonte entrega demografia no nível da publicação (Instagram e TikTok); nunca inferida do perfil.' },
+];
+const monthLabel = (m: string) => `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtInt(Math.abs(v))}`;
+const prevMonth = (m: string) => { const y = Number(m.slice(0, 4)), n = Number(m.slice(5)); return n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, '0')}`; };
+
+/**
+ * Aba Público sem fonte demográfica (etapa 3 da proposta): mostra o que existe hoje, o registro mensal
+ * de seguidores por rede, e lista o que a aba trará quando houver demografia. Nada é estimado.
+ */
 export function AudienceUnavailable() {
-  const { ds } = useStore();
+  const { ds, state } = useStore();
   const lim = ds.meta.limitations.find((l) => /p[úu]blico/i.test(l));
+  const act = activePlatforms(state.sel);
+  const byNet = new Map<PlatformId, FollowerMonth[]>();
+  for (const f of ds.followersMonthly) if (PLATFORM_BY_ID[f.platform]) (byNet.get(f.platform) ?? byNet.set(f.platform, []).get(f.platform)!).push(f);
+  byNet.forEach((l) => l.sort((a, b) => a.month.localeCompare(b.month)));
+  const nets = PLATFORMS.map((p) => p.id).filter((p) => byNet.has(p) && act.includes(p));
+  const [netPick, setNet] = useState<PlatformId | null>(null);
+  const net = netPick && nets.includes(netPick) ? netPick : nets[0];
+  const ref = useRef<HTMLDivElement>(null);
+
+  /** linhas do mês com crescimento sobre o mês anterior da série (n/d sem mês anterior) */
+  const rowsOf = (list: FollowerMonth[]) => list.map((f, i) => {
+    const prev = i > 0 && list[i - 1].month === prevMonth(f.month) ? list[i - 1].followers : null;
+    return { ...f, growth: f.balance !== null && prev !== null && prev > 0 ? (f.balance / prev) * 100 : null };
+  });
+  const summary = nets.map((p) => {
+    const l = byNet.get(p)!, last = l[l.length - 1], first = l[0];
+    const r = rowsOf(l);
+    return { p, last, first, growthMonth: r[r.length - 1].growth, growthPeriod: l.length > 1 && first.followers > 0 ? ((last.followers - first.followers) / first.followers) * 100 : null };
+  });
+  const monthly = net ? rowsOf(byNet.get(net)!) : [];
+  const tableSummary = (): Table => ({ name: 'seguidores-mensais-resumo', headers: ['Rede', 'Último mês', 'Seguidores', 'Saldo do mês', 'Crescimento no mês (%)', 'Crescimento no período (%)'],
+    rows: summary.map((s) => [PLATFORM_BY_ID[s.p].name, s.last.month, s.last.followers, s.last.balance, s.growthMonth, s.growthPeriod]) });
+  const tableMonthly = (): Table => ({ name: `seguidores-mensais-${net}`, headers: ['Mês', 'Seguidores', 'Saldo do mês', 'Crescimento no mês (%)'],
+    rows: monthly.map((r) => [r.month, r.followers, r.balance, r.growth]) });
+
   return (
     <div className="stack">
-      <Section title="Público" sub="Perfil demográfico e comportamento da audiência">
-        <Panel light title="Dados indisponíveis">
-          <Empty>A base atual (planilha Consolidado, via pipeline) não traz dados demográficos: faixa etária, gênero, localização, horários de atividade e audiência nova × recorrente dependem de uma nova fonte (etapa 3 da proposta). Nada é estimado nem inferido a partir de outros dados.</Empty>
-          {lim && <p className="small muted" style={{ marginTop: 10 }}>Limitação registrada pelo pipeline: {lim}</p>}
-          <p className="small muted" style={{ marginTop: 6 }}>Quando a fonte existir, o pipeline publicará um arquivo de público em <code>docs/dados/</code> e esta aba passará a exibir os gráficos (já implementados).</p>
-        </Panel>
+      <Note><b>Como ler:</b> a base atual não traz dados demográficos; esta aba mostra o que já existe (o registro mensal de seguidores por rede) e o que será exibido quando houver uma fonte demográfica. Seguidores são contas que seguem cada perfil: somar redes daria vínculos, não pessoas, por isso cada rede é mostrada à parte. O saldo é líquido (ganhos menos perdas); a fonte não separa novos seguidores de perdas. Os filtros de período, tema e formato não se aplicam a esta aba.</Note>
+
+      <Section title="Seguidores por rede" sub={nets.length ? `Registro mensal, mês fechado · de ${monthLabel(summary[0].first.month)} a ${monthLabel(summary[0].last.month)}` : 'Registro mensal de seguidores'}>
+        {!nets.length ? <Empty>O registro mensal de seguidores não está disponível para as redes selecionadas (arquivo <code>seguidores_mensais.json</code> ausente ou sem essas redes).</Empty> : (
+          <>
+            <Panel light title="Resumo do último mês fechado" tools={<ExportButtons table={tableSummary} />}>
+              <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Rede</th><th>Mês</th><th>Seguidores</th><th>Saldo do mês</th><th>Crescimento no mês</th><th>Crescimento no período</th></tr></thead>
+                <tbody>{summary.map((s) => (
+                  <tr key={s.p}><td><PlatformBadge id={s.p} /></td><td>{monthLabel(s.last.month)}</td><td>{fmtInt(s.last.followers)}</td>
+                    <td>{s.last.balance === null ? ND : signed(s.last.balance)}</td>
+                    <td>{s.growthMonth === null ? ND : fmtDeltaPct(s.growthMonth)}</td>
+                    <td title={`Desde ${monthLabel(s.first.month)}`}>{s.growthPeriod === null ? ND : fmtDeltaPct(s.growthPeriod)}</td></tr>
+                ))}</tbody></table></div>
+              <p className="small muted" style={{ marginTop: 8 }}>Crescimento no mês = saldo ÷ seguidores do mês anterior × 100. Crescimento no período = variação entre o primeiro e o último mês do registro (a partir de {monthLabel(summary[0].first.month)}); n/d quando falta o mês anterior.</p>
+            </Panel>
+
+            <div className="flex" style={{ margin: '18px 0 14px' }}>
+              <div className="f-group"><span className="f-label">Rede</span><Select label="Rede" value={net!} options={nets.map((p) => ({ id: p, label: PLATFORM_BY_ID[p].name }))} onChange={setNet} /></div>
+            </div>
+            <div className="grid g2">
+              <Panel title={`Seguidores ao fim de cada mês — ${PLATFORM_BY_ID[net!].name}`} tools={<PngButton target={ref} name={`seguidores-mensais-${net}`} />}>
+                <Well><div ref={ref}>
+                  <LineChart aria={`Seguidores ao fim de cada mês em ${PLATFORM_BY_ID[net!].name}`} labels={monthly.map((r) => monthLabel(r.month))} fmt={fmtCompact} height={240} zero={false}
+                    series={[{ id: 'f', label: 'Seguidores', color: PLATFORM_BY_ID[net!].color === '#101010' ? '#134e5e' : PLATFORM_BY_ID[net!].color, values: monthly.map((r) => r.followers) }]} />
+                </div></Well>
+              </Panel>
+              <Panel title="Mês a mês" tools={<ExportButtons table={tableMonthly} />}>
+                <div className="tbl-wrap" style={{ maxHeight: 300, overflow: 'auto' }}><table className="tbl"><thead><tr><th>Mês</th><th>Seguidores</th><th>Saldo</th><th>Cresc. no mês</th></tr></thead>
+                  <tbody>{[...monthly].reverse().map((r) => (
+                    <tr key={r.month}><td>{monthLabel(r.month)}</td><td>{fmtInt(r.followers)}</td><td>{r.balance === null ? ND : signed(r.balance)}</td><td>{r.growth === null ? ND : fmtDeltaPct(r.growth)}</td></tr>
+                  ))}</tbody></table></div>
+              </Panel>
+            </div>
+          </>
+        )}
+      </Section>
+
+      <Section title="Perfil demográfico e comportamento" sub="Indisponível: depende de nova fonte (etapa 3 da proposta)">
+        <div className="grid g2">
+          {PLANNED.map((b) => (
+            <Panel light key={b.title} title={<>{b.title} <span className="pill validar">Indisponível</span></>}>
+              <p className="small muted">{b.text}</p>
+            </Panel>
+          ))}
+        </div>
+        <p className="small muted" style={{ marginTop: 12 }}>Nada é estimado nem inferido a partir de outros dados.{lim ? ` Limitação registrada pelo pipeline: ${lim}` : ''} Quando a fonte existir, o pipeline publicará um arquivo de público em <code>docs/dados/</code> e estes blocos passarão a exibir os gráficos (já implementados).</p>
       </Section>
     </div>
   );

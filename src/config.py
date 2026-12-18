@@ -23,6 +23,13 @@ URL_ANOTACOES = os.getenv(
 # O pipeline o mescla em docs/dados/seguidores_diarios.json, que é o histórico publicado.
 CSV_SEGUIDORES = Path(os.getenv("CSV_SEGUIDORES", BASE_DIR.parent / "seguidores" / "dados" / "seguidores.csv"))
 
+# Seguidores mensais: planilha de registro mensal (mês fechado, acumulado e saldo), lida pela mesma
+# conta de serviço. Gera docs/dados/seguidores_mensais.json (reescrito por inteiro a cada rodada).
+SPREADSHEET_ID_SEGUIDORES_MENSAIS = os.getenv(
+    "SPREADSHEET_ID_SEGUIDORES_MENSAIS", "1Iha5PAvL3yxX_cD61K0HJRVX-DYxa7d5lb5702ZZIaA"
+)
+GID_SEGUIDORES_MENSAIS = os.getenv("GID_SEGUIDORES_MENSAIS", "0")
+
 # --- Cache (gitignored) --- #
 PASTA_CACHE = BASE_DIR / "cache"
 ARQUIVO_BRUTO = PASTA_CACHE / "bruto.parquet"
@@ -51,6 +58,7 @@ TAMANHOS_ALVO = {
     "conteudos_agregado.json": 500 * 1024,
     "anotacoes.json": 50 * 1024,
     "seguidores_diarios.json": 200 * 1024,
+    "seguidores_mensais.json": 50 * 1024,
     "dicionario_metricas.json": 50 * 1024,
 }
 TAMANHO_ALVO_PARTICAO = 1024 * 1024

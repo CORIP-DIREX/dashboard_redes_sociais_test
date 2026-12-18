@@ -184,6 +184,9 @@ export interface DatasetMeta {
 /** Seguidores da conta num dia (registro próprio, seguidores_diarios.json); `gain` é o saldo contra o dia anterior (null se não houver D-1) */
 export interface FollowerDay { platform: PlatformId; date: string; followers: number; gain: number | null }
 
+/** Seguidores no fim de um mês fechado (seguidores_mensais.json); `balance` é o saldo líquido do mês (pode ser negativo; não separa novos de perdas) */
+export interface FollowerMonth { platform: PlatformId; month: string; followers: number; balance: number | null }
+
 export interface Dataset {
   meta: DatasetMeta;
   profiles: Profile[];
@@ -196,5 +199,7 @@ export interface Dataset {
   audience: PlatformAudience[];
   /** registro diário de seguidores; vazio se o pipeline ainda não publicou */
   followersDaily: FollowerDay[];
+  /** registro mensal de seguidores; vazio se o pipeline ainda não publicou */
+  followersMonthly: FollowerMonth[];
   generatedAt: string;
 }

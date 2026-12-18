@@ -61,6 +61,7 @@ Com 80 mil linhas, **nunca** publicar linhas brutas num só arquivo. O front car
 | `conteudos_agregado.json` | tema × formato × rede: n, soma, média, mediana | < 500 KB |
 | `anotacoes.json` | cópia de reserva das anotações por publicação | < 50 KB |
 | `seguidores_diarios.json` | rede × dia: seguidores e saldo vs. dia anterior (coleta própria, desde 08/12/2026) | < 200 KB |
+| `seguidores_mensais.json` | rede × mês fechado (`AAAA-MM`): seguidores acumulados e saldo do mês (planilha de registro mensal) | < 50 KB |
 | `dicionario_metricas.json` | definição, fonte, unidade, denominador, agregação | < 50 KB |
 
 Corte estrutural (decisão da equipe, dez/2026): **só entram dados a partir de 01/06/2025** (`DATA_INICIO_DADOS` em `src/config.py`, aplicado em `transformar_dados` antes das agregações); todas as saídas e partições começam nessa data. Constantes em `src/config.py`/`carga.py`, não no front-end. Se um arquivo passar do alvo, particione ou reduza colunas.
@@ -68,6 +69,10 @@ Corte estrutural (decisão da equipe, dez/2026): **só entram dados a partir de 
 ## Seguidores diários
 
 A planilha não traz seguidores. O projeto irmão `seguidores` (pasta `..\seguidores`, coleta diária às 8h) grava `dados/seguidores.csv`, que **não é versionado** e existe só na máquina local. `src/seguidores.py` (`CSV_SEGUIDORES` sobrescreve o caminho) lê esse CSV e o **mescla** em `docs/dados/seguidores_diarios.json`, que é o histórico publicado: o CSV vence em dia repetido, célula vazia nunca apaga valor publicado, vazio é n/d (nunca zero), e o saldo só existe entre dias consecutivos. Sem o CSV (outra máquina), o JSON anterior fica como está. O front mostra a tabela "Seguidores diários" em Evolução e redes. Colunas do CSV: Instagram, TikTok, Bluesky, Facebook, Threads, X, YouTube (arredondado de 10 em 10 mil), Pinterest, Kwai. No front, "Saldo líquido" e "Crescimento de seguidores" vêm desse registro (`DailyTable.netGrowth` em `aggregate.ts`): saldo = soma do `ganho` na janela; base = seguidores no dia anterior ao primeiro saldo de cada rede; sem saldo na janela = n/d. Novos seguidores, perdas e o restante dos KPIs de audiência seguem n/d (a planilha não os traz).
+
+## Seguidores mensais
+
+Segunda planilha (somente leitura, mesma conta de serviço): registro mensal de seguidores, uma linha por rede e mês fechado (`SPREADSHEET_ID_SEGUIDORES_MENSAIS`, `GID_SEGUIDORES_MENSAIS` em `src/config.py`). `src/seguidores_mensais.py` lê `02 - Rede`, `01 - Data` ("novembro de 2026"), `05 - Seguidores - Evolução` (acumulado no fim do mês) e `06 - Seguidores - Novos` (saldo líquido do mês, pode ser negativo; **não** separa novos de perdas) e reescreve `docs/dados/seguidores_mensais.json` por inteiro a cada rodada, só de `DATA_INICIO_DADOS` em diante (a planilha é a fonte de verdade, sem mescla). Cobre também Kwai, Pinterest e LinkedIn. Colunas do JSON: `rede, mes, seguidores, saldo`. Falha ou planilha sem dados: o flow segue com aviso e mantém o JSON anterior. Avisos (não bloqueiam): mês faltando na série de uma rede e saldo diferente da diferença entre meses. O resumo vai em `manifest.json › seguidores_mensais`. Contrato novo: o front ainda não lê este arquivo (acionar `frontend-dashboard`).
 
 ## Cache e leitura incremental
 

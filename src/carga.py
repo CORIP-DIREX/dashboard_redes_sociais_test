@@ -123,6 +123,14 @@ def salvar_dados_json(tabelas: dict) -> dict:
         if linhas:
             datas = sorted({l[1] for l in linhas})
             seguidores = {"inicio": datas[0], "fim": datas[-1], "dias": len(datas), "redes": sorted({l[0] for l in linhas})}
+    arquivo_mensais = pasta / "seguidores_mensais.json"
+    mensais = None
+    if arquivo_mensais.exists():  # gerado por src/seguidores_mensais.py; aqui só o resumo para o manifest
+        tamanhos["seguidores_mensais.json"] = arquivo_mensais.stat().st_size
+        linhas_m = json.loads(arquivo_mensais.read_text(encoding="utf-8")).get("linhas", [])
+        if linhas_m:
+            meses = sorted({l[1] for l in linhas_m})
+            mensais = {"inicio": meses[0], "fim": meses[-1], "meses": len(meses), "redes": sorted({l[0] for l in linhas_m})}
     dicionario = json.loads((config.BASE_DIR / "config" / "dicionario_metricas.json").read_text(encoding="utf-8"))
     tamanhos["dicionario_metricas.json"] = _gravar_json(pasta / "dicionario_metricas.json", dicionario)
     particoes = _gravar_particoes(base)
@@ -142,6 +150,7 @@ def salvar_dados_json(tabelas: dict) -> dict:
         "arquivos": {n: n for n in tamanhos},
         "particoes": particoes,
         "seguidores_diarios": seguidores,
+        "seguidores_mensais": mensais,
         "qualitativo_disponivel": bool(qual),
         "limitacoes": tabelas.get("limitacoes", []),
     }

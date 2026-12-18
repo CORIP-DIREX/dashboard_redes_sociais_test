@@ -202,11 +202,14 @@ def _abrir_aba(spreadsheet_id: str, aba: str, variavel: str = "SPREADSHEET_ID"):
     return abas[nomes.index(aba)]
 
 
-def _requisitar_csv(sessao) -> bytes:
-    """Uma tentativa de download. HTTP de erro vira HTTPError (o retry decide se repete)."""
+def _requisitar_csv(sessao, spreadsheet_id: str | None = None, gid: str | None = None) -> bytes:
+    """Uma tentativa de download. HTTP de erro vira HTTPError (o retry decide se repete).
+
+    Sem argumentos, baixa a aba Consolidado; outras planilhas passam `spreadsheet_id` e `gid`.
+    """
     resposta = sessao.get(
-        config.URL_EXPORTACAO.format(id=config.SPREADSHEET_ID),
-        params={"format": "csv", "gid": config.GID_CONSOLIDADO},
+        config.URL_EXPORTACAO.format(id=spreadsheet_id or config.SPREADSHEET_ID),
+        params={"format": "csv", "gid": gid or config.GID_CONSOLIDADO},
         timeout=(20, TIMEOUT_REQUISICAO_S),
     )
     resposta.raise_for_status()
@@ -219,12 +222,12 @@ def _requisitar_csv(sessao) -> bytes:
     return resposta.content
 
 
-def _baixar_csv() -> bytes:
+def _baixar_csv(spreadsheet_id: str | None = None, gid: str | None = None) -> bytes:
     """Exporta a aba como CSV com a conta de serviço (escopo só de leitura)."""
     from google.auth.transport.requests import AuthorizedSession
     from google.oauth2.service_account import Credentials
 
-    if not config.SPREADSHEET_ID:
+    if not (spreadsheet_id or config.SPREADSHEET_ID):
         raise ErroColeta("ID da planilha não definido (variável de ambiente SPREADSHEET_ID).")
     _exigir_credenciais()
     credenciais = Credentials.from_service_account_file(
@@ -232,7 +235,7 @@ def _baixar_csv() -> bytes:
         scopes=["https://www.googleapis.com/auth/drive.readonly"],
     )
     with AuthorizedSession(credenciais) as sessao:
-        return _com_retry(lambda: _requisitar_csv(sessao), "baixar CSV da planilha")
+        return _com_retry(lambda: _requisitar_csv(sessao, spreadsheet_id, gid), "baixar CSV da planilha")
 
 
 @task(

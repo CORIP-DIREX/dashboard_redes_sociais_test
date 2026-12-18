@@ -15,6 +15,7 @@ from src.carga import salvar_dados_json
 from src.coleta import extrair_dados_qualitativos, extrair_dados_sheets
 from src.publicacao import publicar_dados_git
 from src.seguidores import atualizar_seguidores_diarios
+from src.seguidores_mensais import atualizar_seguidores_mensais
 from src.transformacao import transformar_dados
 
 CRON_DIARIO = Cron("30 11 * * *", timezone="America/Sao_Paulo")
@@ -36,6 +37,10 @@ def atualizar_dashboard(publicar: bool = True, do_cache: bool = False) -> dict:
         atualizar_seguidores_diarios()
     except Exception as erro:
         print(f"Aviso: seguidores diários não atualizados ({erro}); mantendo o JSON anterior.")
+    try:  # seguidores mensais também são opcionais: se a planilha falhar, mantém o JSON anterior
+        atualizar_seguidores_mensais()
+    except Exception as erro:
+        print(f"Aviso: seguidores mensais não atualizados ({erro}); mantendo o JSON anterior.")
     manifest = salvar_dados_json(tabelas)
     if publicar:
         publicar_dados_git()

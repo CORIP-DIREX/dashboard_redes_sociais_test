@@ -106,6 +106,7 @@ def _ler_csv(conteudo: bytes) -> tuple[list[str], pd.DataFrame]:
         n_colunas = len(cabecalho)
         colunas: dict[str, list[str]] = {nome: [] for nome in posicoes}
         destinos = [(colunas[nome], i) for nome, i in posicoes.items()]
+        repetidos: dict[str, str] = {}
         for numero, linha in enumerate(leitor, start=2):
             if len(linha) != n_colunas:
                 raise ErroColeta(
@@ -113,10 +114,17 @@ def _ler_csv(conteudo: bytes) -> tuple[list[str], pd.DataFrame]:
                     f"esperadas {n_colunas}."
                 )
             for valores, i in destinos:
-                valores.append(linha[i])
+                valor = linha[i]
+                # valores curtos se repetem muito (rede, "Não", vazio): guarda um só objeto de cada
+                valores.append(repetidos.setdefault(valor, valor) if len(valor) <= 40 else valor)
     except csv.Error as erro:  # ex.: arquivo cortado no meio de um campo entre aspas
         raise ErroColeta(f"CSV exportado inválido ou incompleto: {erro}.") from erro
-    df = pd.DataFrame(colunas)
+    del destinos
+    repetidos.clear()
+    # converte uma coluna por vez, soltando a lista de cada uma, para não manter as duas cópias de todas
+    df = pd.DataFrame(index=range(len(next(iter(colunas.values()), []))))
+    for nome in list(colunas):
+        df[nome] = pd.Series(colunas.pop(nome), index=df.index)
     df.insert(0, "linha_planilha", range(2, 2 + len(df)))
     return cabecalho, df
 

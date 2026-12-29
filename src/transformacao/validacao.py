@@ -1,5 +1,5 @@
 """Validação (`_validar`): falha alto em problemas estruturais; problemas pontuais de linha
-(data inválida, taxa fora de 0–100) excluem/anulam a linha com aviso e só falham acima do
+(data inválida, rede vazia, taxa fora de 0–100) excluem/anulam a linha com aviso e só falham acima do
 limite `LIMITE_DATAS_INVALIDAS` (5%). Mensagens em pt-BR com linha da planilha e coluna."""
 import pandas as pd
 
@@ -47,11 +47,19 @@ def _validar(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
             erros.append(f"{int(neg.sum())} valor(es) negativo(s) em '{col}'.")
             erros += _exemplos(df, neg, col, "valor negativo")
 
-    # rede ausente
+    # rede ausente: erro de preenchimento na origem (planilha somente leitura). A rede fica vazia e a
+    # linha, que não entra em nenhuma visão por rede, sai da análise com aviso; só reprova acima do
+    # limite (sinal de coluna quebrada, não de esquecimento pontual)
     sem_rede = df["rede"].isna()
     if sem_rede.any():
-        erros.append(f"{int(sem_rede.sum())} linha(s) sem rede em '02 - Rede'.")
-        erros += _exemplos(df, sem_rede, "02 - Rede", "rede vazia")
+        frac = sem_rede.sum() / max(n, 1)
+        msg = f"{int(sem_rede.sum())} linha(s) ({frac:.1%}) sem rede em '02 - Rede'."
+        if frac > config.LIMITE_DATAS_INVALIDAS:
+            erros.append(msg + f" Acima do limite de {config.LIMITE_DATAS_INVALIDAS:.0%}.")
+            erros += _exemplos(df, sem_rede, "02 - Rede", "rede vazia")
+        else:
+            avisos.append(msg + " Linhas excluídas da análise.")
+            avisos += _exemplos(df, sem_rede, "02 - Rede", "rede vazia")
 
     # datas: ausentes ou implausíveis
     minimo = pd.Timestamp(config.DATA_MINIMA_PLAUSIVEL)
@@ -68,7 +76,7 @@ def _validar(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
             avisos += _exemplos(df, ruim, "01 - Data", "data inválida")
     if erros:
         raise ErroValidacao("Validação reprovada:\n" + "\n".join(erros))
-    return df[~ruim].reset_index(drop=True), avisos
+    return df[~(ruim | sem_rede)].reset_index(drop=True), avisos
 
 
 def _validar_taxas(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:

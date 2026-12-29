@@ -42,6 +42,21 @@ def test_data_invalida_acima_do_limite_falha_com_linha_e_coluna(bruto):
     assert "linha 2" in str(e.value) and "01 - Data" in str(e.value)
 
 
+def test_rede_vazia_abaixo_do_limite_exclui_com_aviso(bruto):
+    grande = _pronto(_multiplicar(bruto, 10))  # 60 linhas
+    grande.loc[0, "rede"] = None  # 1,7% < 5%
+    df, avisos = _validar(grande)
+    assert any("sem rede" in a for a in avisos)
+    assert len(df) == 59 and df["rede"].notna().all()
+
+
+def test_rede_vazia_acima_do_limite_reprova(bruto):
+    grande = _pronto(_multiplicar(bruto, 2))
+    grande["rede"] = None
+    with pytest.raises(ErroValidacao, match="sem rede"):
+        _validar(grande)
+
+
 def test_negativo_em_contagem_reprova(bruto):
     grande = _multiplicar(bruto, 1)
     grande.loc[0, "Mtrc - Curtidas"] = -3
